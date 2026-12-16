@@ -163,6 +163,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
             reportError(context.getString(R.string.ui_screen_orientation_does_not_match_restore_the_saved_orientation_or_pick_pos))
             return
         }
+        refreshForegroundRestriction()
         environmentIssue()?.let { reportError(it); return }
         runJob = scope.launch {
             for (count in 3 downTo 1) {
@@ -337,11 +338,31 @@ class AutoClickAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val packageName = event.packageName?.toString() ?: return
-        // Only the window's package identifier is used; no node tree or text is retrieved.
+        when (event?.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> refreshForegroundRestriction(event)
+        }
+    }
+
+    /**
+     * Reads only the package name of the focused window's root node; no text, descriptions, or
+     * child nodes are inspected. Keeping this live avoids trusting a late WINDOW_STATE_CHANGED
+     * from SystemUI (for example a status bar becoming visible again after the target app has
+     * already regained focus).
+     */
+    private fun refreshForegroundRestriction(event: AccessibilityEvent? = null) {
+        val focusedPackage = windows.orEmpty().firstNotNullOfOrNull { window ->
+            if (window.isFocused) window.root?.packageName?.toString() else null
+        }
+        // Window info is authoritative when present. Keep an event fallback for devices that do
+        // not return interactive windows, so the restriction never silently disappears.
+        val eventPackage = event?.takeIf { it.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED }
+            ?.packageName?.toString()
+        val packageName = focusedPackage ?: eventPackage ?: return
         restrictedPackage = packageName.takeIf { it in restrictedPackages }
-        if (restrictedPackage != null && RuntimeState.status.value.active) stop(context.getString(R.string.ui_system_or_security_screen_opened_stopped))
+        if (restrictedPackage != null && RuntimeState.status.value.active) {
+            stop(context.getString(R.string.ui_system_or_security_screen_opened_stopped))
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

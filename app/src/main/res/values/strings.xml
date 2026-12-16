@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">点控</string>
     <string name="accessibility_service_name">点控自动点击服务</string>
-    <string name="accessibility_service_description">用于按你设置的屏幕坐标执行点击、长按和滑动。不会读取屏幕内容或记录其他应用中的操作。</string>
+    <string name="accessibility_service_description">用于按你设置的屏幕坐标执行点击、长按和滑动，并读取当前焦点窗口所属应用的包名，以避开系统或安全界面。不会读取屏幕文字、控件内容或密码，也不记录其他应用中的操作。</string>
     <string name="ui_could_not_load_presets_your_data_has_been_preserved">常用配置读取失败，原数据已保留</string>
     <string name="ui_could_not_read_the_script_file_the_original_file_has_been_preserved">脚本文件读取失败，原文件已保留：%1$s</string>
     <string name="ui_could_not_save">保存失败</string>
@@ -36,7 +36,7 @@
     <string name="ui_correct_the_presets_first">请先修正常用配置</string>
     <string name="ui_enable_accessibility_service">开启无障碍服务</string>
     <string name="ui_allow_floating_windows">允许悬浮窗</string>
-    <string name="ui_dotctrl_uses_accessibility_to_perform_taps_long_presses_and_swipes_in_other">点控使用无障碍服务，按你配置的坐标在其他应用中派发点击、长按和滑动。\n\n请在系统设置中找到「点控自动点击服务」并手动开启。</string>
+    <string name="ui_dotctrl_uses_accessibility_to_perform_taps_long_presses_and_swipes_in_other">点控使用无障碍服务，按你配置的坐标在其他应用中派发点击、长按和滑动，并读取当前焦点窗口所属应用的包名，以避免在系统或安全界面执行点击。\n\n请在系统设置中找到「点控自动点击服务」并手动开启。</string>
     <string name="ui_floating_windows_let_you_select_positions_add_and_reorder_actions_and_stop">悬浮窗用于在其他应用上选点、添加动作、排序和随时停止。请在系统设置中允许「点控」显示在其他应用上层。</string>
     <string name="ui_could_not_open_settings_grant_permissions_manually_in_system_settings">无法打开设置，请手动从系统设置授予权限</string>
     <string name="ui_open_system_settings">前往系统设置</string>

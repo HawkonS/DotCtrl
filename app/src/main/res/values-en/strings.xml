@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">点控</string>
     <string name="accessibility_service_name">DotCtrl Auto Click Service</string>
-    <string name="accessibility_service_description">Dispatches taps, long presses, and swipes at screen coordinates you configure. It does not read screen content or record activity in other apps.</string>
+    <string name="accessibility_service_description">Dispatches taps, long presses, and swipes at screen coordinates you configure, and reads the package name of the focused window to avoid system or security screens. It does not read screen text, view content, or passwords, or record activity in other apps.</string>
     <string name="ui_could_not_load_presets_your_data_has_been_preserved">Could not load presets. Your data has been preserved.</string>
     <string name="ui_could_not_read_the_script_file_the_original_file_has_been_preserved">Could not read the script file. The original file has been preserved: %1$s</string>
     <string name="ui_could_not_save">Could not save</string>
@@ -36,7 +36,7 @@
     <string name="ui_correct_the_presets_first">Correct the presets first</string>
     <string name="ui_enable_accessibility_service">Enable accessibility service</string>
     <string name="ui_allow_floating_windows">Allow floating windows</string>
-    <string name="ui_dotctrl_uses_accessibility_to_perform_taps_long_presses_and_swipes_in_other">DotCtrl uses accessibility to perform taps, long presses, and swipes in other apps at the coordinates you configure.\n\nFind “DotCtrl Auto Click Service” in system settings and enable it manually.</string>
+    <string name="ui_dotctrl_uses_accessibility_to_perform_taps_long_presses_and_swipes_in_other">DotCtrl uses accessibility to perform taps, long presses, and swipes in other apps at the coordinates you configure. It reads the package name of the focused window so it can avoid system or security screens.\n\nFind “DotCtrl Auto Click Service” in system settings and enable it manually.</string>
     <string name="ui_floating_windows_let_you_select_positions_add_and_reorder_actions_and_stop">Floating windows let you select positions, add and reorder actions, and stop at any time. Allow DotCtrl to display over other apps in system settings.</string>
     <string name="ui_could_not_open_settings_grant_permissions_manually_in_system_settings">Could not open settings. Grant permissions manually in system settings.</string>
     <string name="ui_open_system_settings">Open system settings</string>
