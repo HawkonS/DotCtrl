@@ -149,6 +149,23 @@ fun DotCtrlApp(
         runCatching { repository.save(updated) }.onSuccess { scripts = updated }
             .onFailure { message(context.errorText(it.message) ?: context.getString(R.string.ui_could_not_save)) }
     }
+    fun saveEditingScript(): Boolean {
+        val editing = scripts.firstOrNull { it.id == editingId }
+        if (editing == null) {
+            editingId = null
+            return true
+        }
+        return runCatching { editing.validate(); repository.upsert(editing) }
+            .onSuccess { editingId = null }
+            .onFailure { message(context.errorText(it.message) ?: context.getString(R.string.ui_correct_the_script_settings_first)) }
+            .isSuccess
+    }
+
+    fun leaveSettingsSubpage() {
+        if (scriptsPage) {
+            if (editingId == null) scriptsPage = false else saveEditingScript()
+        }
+    }
     fun pickPresetPosition(requestId: String, initial: ScreenPoint?): Boolean {
         if (!AndroidSettings.canDrawOverlays(context) || !accessibilityAllowed || !status.connected) {
             page = 2
@@ -288,11 +305,7 @@ fun DotCtrlApp(
     }
     BackHandler(enabled = visiblePage == 1 || (visiblePage == 2 && permissionsReady)) {
         if (visiblePage == 1 && scriptsPage) {
-            val editing = scripts.firstOrNull { it.id == editingId }
-            if (editing == null) scriptsPage = false
-            else runCatching { editing.validate(); repository.upsert(editing) }
-                .onSuccess { editingId = null }
-                .onFailure { message(context.errorText(it.message) ?: context.getString(R.string.ui_correct_the_script_settings_first)) }
+            leaveSettingsSubpage()
         } else page = if (visiblePage == 2) permissionReturnPage else 0
         permissionPageManual = false
     }
@@ -312,11 +325,7 @@ fun DotCtrlApp(
                     if (editingId == null) context.getString(R.string.ui_script_actions) else context.getString(R.string.ui_edit_script)
                 } else context.getString(R.string.ui_settings),
                 onSettingsBack = if (visiblePage == 1 && scriptsPage) ({
-                    val editing = scripts.firstOrNull { it.id == editingId }
-                    if (editing == null) scriptsPage = false
-                    else runCatching { editing.validate(); repository.upsert(editing) }
-                        .onSuccess { editingId = null }
-                        .onFailure { message(context.errorText(it.message) ?: context.getString(R.string.ui_correct_the_script_settings_first)) }
+                    leaveSettingsSubpage()
                 }) else null,
                 running = status.active,
                 permissionsReady = permissionsReady,
@@ -370,7 +379,15 @@ fun DotCtrlApp(
                             textAlign = TextAlign.Center,
                         )
                     }
-                    AppBottomBar(page = page, onPageChange = { page = it; permissionPageManual = false })
+                    AppBottomBar(page = page, onPageChange = { destination ->
+                        permissionPageManual = false
+                        // Bottom tabs are top-level destinations: leaving a settings subpage by
+                        // either tab—including the already-selected Settings tab—returns there.
+                        if (!scriptsPage || editingId == null || saveEditingScript()) {
+                            scriptsPage = false
+                            page = destination
+                        }
+                    })
                 }
             }
         },
