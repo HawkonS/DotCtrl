@@ -42,7 +42,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -695,8 +694,6 @@ private fun HomeActionBar(scriptMode: Boolean, runLabel: String, onRun: () -> Un
                         modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                         shape = RoundedCornerShape(18.dp),
                     ) {
-                        Icon(Icons.Outlined.Layers, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
                         Text(context.getString(R.string.ui_manage_scripts), style = MaterialTheme.typography.labelLarge)
                     }
                 }
@@ -837,11 +834,12 @@ private fun ScriptQuickLaunch(
 ) {
     val context = LocalContext.current
     val selected = scripts.firstOrNull { it.id == selectedScriptId } ?: scripts.firstOrNull()
-    Section(context.getString(R.string.ui_scripts), Icons.Outlined.Layers, context.getString(R.string.ui_manage_scripts_in_settings)) {
-        if (scripts.isEmpty()) {
-            Text(context.getString(R.string.ui_no_scripts_yet), color = MaterialTheme.colorScheme.secondary)
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (scripts.isEmpty()) {
+                Text(context.getString(R.string.ui_no_scripts_yet), color = MaterialTheme.colorScheme.secondary)
+            } else {
                 scripts.forEach { script ->
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
@@ -920,28 +918,6 @@ private fun ScriptRow(script: ClickScript, enabled: Boolean, onEdit: (String) ->
                 DropdownMenuItem(text = { Text(context.getString(R.string.ui_delete), color = MaterialTheme.colorScheme.error) },
                     onClick = { menu = false; onDelete(script.id) })
             }
-        }
-    }
-}
-
-@Composable
-internal fun Section(title: String, icon: ImageVector? = null, subtitle: String? = null,
-    content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (icon != null) {
-                    Icon(icon, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(8.dp))
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary)
-                }
-            }
-            content()
         }
     }
 }

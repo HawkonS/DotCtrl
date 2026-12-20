@@ -85,7 +85,6 @@
     <string name="ui_stop">停止</string>
     <string name="ui_single_point">单点连点</string>
     <string name="ui_scripts">坐标脚本</string>
-    <string name="ui_manage_scripts_in_settings">脚本在设置中维护</string>
     <string name="ui_no_scripts_yet">还没有脚本</string>
     <string name="ui_actions">%1$d 动作</string>
     <string name="ui_saved">已保存 · %1$d</string>
