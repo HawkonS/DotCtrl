@@ -22,7 +22,7 @@ android {
         applicationId = "tech.hawkon.dotctrl"
         minSdk = 26
         targetSdk = 35
-        versionName = "1.1.3"
+        versionName = "1.2.0"
         versionCode = requireNotNull(versionName).split('.').let { (major, minor, patch) ->
             major.toInt() * 1_000_000 + minor.toInt() * 1_000 + patch.toInt()
         }

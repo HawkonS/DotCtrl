@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,7 +32,7 @@ import tech.hawkon.dotctrl.ui.SettingsRow
 internal fun UpdateSettingsRow(model: UpdateViewModel) {
     val context = LocalContext.current
     SettingsRow(context.getString(R.string.ui_version), BuildConfig.VERSION_NAME,
-        Icons.Outlined.Info, onClick = model::open)
+        Icons.Outlined.Update, onClick = model::open)
 }
 
 /** Kept at the activity root so navigation does not interrupt downloads or permission results. */

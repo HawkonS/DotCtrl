@@ -1,6 +1,8 @@
 package tech.hawkon.dotctrl.ui
 
 import tech.hawkon.dotctrl.R
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
@@ -25,7 +27,7 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -65,7 +67,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
-private const val DOTCTRL_REPOSITORY_URL = "https://github.com/HawkonS/DotCtrl"
+private const val ABOUT_INFO_AGREEMENT = "agreement"
+private const val ABOUT_INFO_USAGE_GUIDE = "usage_guide"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,6 +105,8 @@ fun DotCtrlApp(
     var deleteId by remember { mutableStateOf<String?>(null) }
     var page by rememberSaveable { mutableIntStateOf(0) }
     var scriptsPage by rememberSaveable { mutableStateOf(false) }
+    var aboutPage by rememberSaveable { mutableStateOf(false) }
+    var aboutInfoPage by rememberSaveable { mutableStateOf<String?>(null) }
     var permissionPageManual by rememberSaveable { mutableStateOf(false) }
     var permissionReturnPage by rememberSaveable { mutableIntStateOf(0) }
     var accessibilityAllowed by remember { mutableStateOf(isAccessibilityServiceEnabled(context)) }
@@ -161,11 +166,28 @@ fun DotCtrlApp(
             .isSuccess
     }
 
+    fun openLink(url: String) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            .onFailure { message(context.getString(R.string.ui_about_open_link_failed)) }
+    }
+
+    fun openEmail() {
+        val address = context.getString(R.string.ui_about_email_address)
+        runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$address"))) }
+            .onFailure {
+                context.getSystemService(ClipboardManager::class.java)
+                    ?.setPrimaryClip(ClipData.newPlainText(address, address))
+                message(context.getString(R.string.ui_about_email_copied, address))
+            }
+    }
+
     fun leaveSettingsSubpage() {
-        if (scriptsPage) {
-            if (editingId == null) scriptsPage = false else saveEditingScript()
+        when {
+            aboutPage -> if (aboutInfoPage != null) aboutInfoPage = null else aboutPage = false
+            scriptsPage -> if (editingId == null) scriptsPage = false else saveEditingScript()
         }
     }
+
     fun pickPresetPosition(requestId: String, initial: ScreenPoint?): Boolean {
         if (!AndroidSettings.canDrawOverlays(context) || !accessibilityAllowed || !status.connected) {
             page = 2
@@ -304,7 +326,7 @@ fun DotCtrlApp(
         if (editRequest > handledEdit && permissionsReady) { handledEdit = editRequest; page = 0 }
     }
     BackHandler(enabled = visiblePage == 1 || (visiblePage == 2 && permissionsReady)) {
-        if (visiblePage == 1 && scriptsPage) {
+        if (visiblePage == 1 && (scriptsPage || aboutPage)) {
             leaveSettingsSubpage()
         } else page = if (visiblePage == 2) permissionReturnPage else 0
         permissionPageManual = false
@@ -321,14 +343,19 @@ fun DotCtrlApp(
                 }
             } else AppTopCard(
                 page = visiblePage,
-                settingsTitle = if (scriptsPage) {
-                    if (editingId == null) context.getString(R.string.ui_script_actions) else context.getString(R.string.ui_edit_script)
-                } else context.getString(R.string.ui_settings),
-                onSettingsBack = if (visiblePage == 1 && scriptsPage) ({
+                settingsTitle = when {
+                    aboutInfoPage == ABOUT_INFO_AGREEMENT -> context.getString(R.string.ui_about_user_agreement)
+                    aboutInfoPage == ABOUT_INFO_USAGE_GUIDE -> context.getString(R.string.ui_about_usage_guide)
+                    scriptsPage -> if (editingId == null) context.getString(R.string.ui_script_actions) else context.getString(R.string.ui_edit_script)
+                    aboutPage -> context.getString(R.string.ui_about_dotctrl)
+                    else -> context.getString(R.string.ui_settings)
+                },
+                onSettingsBack = if (visiblePage == 1 && (scriptsPage || aboutPage)) ({
                     leaveSettingsSubpage()
                 }) else null,
                 running = status.active,
                 permissionsReady = permissionsReady,
+                showStatus = aboutInfoPage == null,
                 onPermissions = {
                     permissionReturnPage = page
                     permissionPageManual = true
@@ -358,7 +385,7 @@ fun DotCtrlApp(
                         }
                     },
                 )
-            } else {
+            } else if (visiblePage != 1 || aboutInfoPage == null) {
                 Column {
                     if (visiblePage == 0) HomeActionBar(
                         scriptMode = tab == 1,
@@ -368,9 +395,9 @@ fun DotCtrlApp(
                             else (selectedScriptId ?: scripts.firstOrNull()?.id)?.let { showOverlay(it) }
                                 ?: message(context.getString(R.string.ui_add_a_script_first))
                         },
-                        onManage = { page = 1; scriptsPage = true; editingId = null },
+                        onManage = { page = 1; scriptsPage = true; aboutPage = false; aboutInfoPage = null; editingId = null },
                     )
-                    if (visiblePage == 1 && !scriptsPage) {
+                    if (visiblePage == 1 && !scriptsPage && !aboutPage) {
                         Text(
                             context.getString(R.string.ui_for_learning_research_and_testing_follow_applicable_laws_and_platform_rules),
                             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
@@ -379,12 +406,15 @@ fun DotCtrlApp(
                             textAlign = TextAlign.Center,
                         )
                     }
+                    if (visiblePage == 1 && !scriptsPage && aboutPage && aboutInfoPage == null) AboutFooter()
                     AppBottomBar(page = page, onPageChange = { destination ->
                         permissionPageManual = false
                         // Bottom tabs are top-level destinations: leaving a settings subpage by
                         // either tab—including the already-selected Settings tab—returns there.
                         if (!scriptsPage || editingId == null || saveEditingScript()) {
                             scriptsPage = false
+                            aboutPage = false
+                            aboutInfoPage = null
                             page = destination
                         }
                     })
@@ -400,10 +430,26 @@ fun DotCtrlApp(
             // The viewport already excludes the app bar and the fixed bottom controls.
             // Reserve the mode switcher, content padding and the two gaps between items.
             val cardMinHeight = ((maxHeight - modeSwitcherHeight - 64.dp) / 2).coerceIn(232.dp, 320.dp)
-            val contentScroll = key(visiblePage, scriptsPage, if (visiblePage == 1) editingId else null) {
+            val contentScroll = key(visiblePage, scriptsPage, aboutPage, aboutInfoPage, if (visiblePage == 1) editingId else null) {
                 rememberScrollState()
             }
-            Column(
+            if (visiblePage == 1 && aboutPage) {
+                if (aboutInfoPage == null) {
+                    AboutPage(
+                        onOpenLink = ::openLink,
+                        onEmailContact = ::openEmail,
+                        onOpenAgreement = { aboutInfoPage = ABOUT_INFO_AGREEMENT },
+                        onOpenUsageGuide = { aboutInfoPage = ABOUT_INFO_USAGE_GUIDE },
+                    )
+                } else {
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp).padding(top = 16.dp, bottom = 32.dp),
+                    ) {
+                        if (aboutInfoPage == ABOUT_INFO_AGREEMENT) AgreementPage() else UsageGuidePage()
+                    }
+                }
+            } else Column(
                 Modifier.fillMaxSize().verticalScroll(contentScroll)
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -449,7 +495,8 @@ fun DotCtrlApp(
                     SettingsPage(
                         updates = updates,
                         scriptPage = scriptsPage,
-                        onScriptsClick = { scriptsPage = true; editingId = null },
+                        onScriptsClick = { scriptsPage = true; aboutPage = false; aboutInfoPage = null; editingId = null },
+                        onAboutClick = { scriptsPage = false; aboutPage = true; aboutInfoPage = null; editingId = null },
                         themeMode = themeMode,
                         onThemeModeChange = onThemeModeChange,
                         language = language,
@@ -538,7 +585,7 @@ fun DotCtrlApp(
 
 @Composable
 private fun AppTopCard(page: Int, running: Boolean, permissionsReady: Boolean,
-    settingsTitle: String, onSettingsBack: (() -> Unit)?, onPermissions: () -> Unit) {
+    settingsTitle: String, onSettingsBack: (() -> Unit)?, showStatus: Boolean = true, onPermissions: () -> Unit) {
     val context = LocalContext.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -560,7 +607,7 @@ private fun AppTopCard(page: Int, running: Boolean, permissionsReady: Boolean,
                     Text(if (page == 1) settingsTitle else context.getString(R.string.ui_dotctrl),
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
-                if (page != 2) {
+                if (page != 2 && showStatus) {
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = when {
@@ -608,7 +655,8 @@ private fun AppBottomBar(page: Int, onPageChange: (Int) -> Unit) {
 }
 
 @Composable
-private fun SettingsPage(updates: UpdateViewModel, scriptPage: Boolean, onScriptsClick: () -> Unit, themeMode: ThemeMode, onThemeModeChange: (ThemeMode) -> Unit,
+private fun SettingsPage(updates: UpdateViewModel, scriptPage: Boolean, onScriptsClick: () -> Unit,
+    onAboutClick: () -> Unit, themeMode: ThemeMode, onThemeModeChange: (ThemeMode) -> Unit,
     language: AppLanguage, onLanguageChange: (AppLanguage) -> Unit,
     overlayTransparency: Float, onOverlayTransparencyChange: (Float) -> Unit,
     presets: PresetLibrary, current: ClickSettings, enabled: Boolean, onPresetsChange: (PresetLibrary) -> Boolean,
@@ -655,10 +703,10 @@ private fun SettingsPage(updates: UpdateViewModel, scriptPage: Boolean, onScript
                     SettingsRow(context.getString(R.string.ui_display), context.getString(R.string.ui_display_summary), Icons.Outlined.Palette) { appearanceDialog = true }
                 }
                 SettingsGroup(context.getString(R.string.ui_about)) {
-                    SettingsRow(context.getString(R.string.ui_source_code), "GitHub", Icons.Outlined.Code) {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DOTCTRL_REPOSITORY_URL)))
-                    }
                     UpdateSettingsRow(updates)
+                    SettingsRow(context.getString(R.string.ui_about_us), context.getString(R.string.ui_dotctrl), Icons.Outlined.Info) {
+                        onAboutClick()
+                    }
                 }
             }
         }

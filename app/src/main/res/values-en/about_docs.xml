@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_agreement_section_scope">Scope</string>
+    <string name="ui_agreement_scope_body">This software is intended for learning, research, and testing related to Android screen tapping and gesture scripts. Use it only on devices, in test environments, and in apps that you are authorized to control, and only after obtaining the necessary authorization.</string>
+    <string name="ui_agreement_section_usage">Use rules</string>
+    <string name="ui_agreement_usage_body">Do not use this software to infringe privacy, deceive, cheat, bypass security mechanisms, or engage in any other unlawful or prohibited activity. Do not use it in apps, accounts, devices, or environments you are not authorized to use. You are responsible for ensuring your use complies with applicable laws, platform rules, and third-party terms.</string>
+    <string name="ui_agreement_section_license">Open-source license</string>
+    <string name="ui_agreement_license_body">This software is released under the GNU Affero General Public License v3.0 only (AGPL-3.0-only). You may view, modify, and redistribute the source code under that license, provided you fulfill its open-source obligations and retain attribution to the original project and contributors.</string>
+    <string name="ui_agreement_section_liability">Liability</string>
+    <string name="ui_agreement_liability_body">This software is provided as is, without any warranty of fitness for a particular purpose. You are responsible for any consequences caused by improper use, device compatibility, system limitations, target-app policies, or changes to third-party services.</string>
+    <string name="ui_agreement_liability_system_body">Lock screen, system or security interfaces, manufacturer restrictions, or protections in the target app may prevent gestures from executing. This software does not promise to bypass these restrictions.</string>
+    <string name="ui_agreement_section_acceptance">Acceptance</string>
+    <string name="ui_agreement_acceptance_body">By using this software, you confirm that you have read and agree to this agreement. If you do not agree, stop using the software and uninstall it.</string>
+    <string name="ui_agreement_updated">Last updated: 2026-12-20</string>
+    <string name="ui_usage_section_access">Permissions and connection</string>
+    <string name="ui_usage_access_body">DotCtrl requires the “DotCtrl auto-click service” accessibility service and overlay permission: the former dispatches taps, long presses, and swipes in the target app, while the latter shows the picker and run controls. Follow the permission page to enable both and return to the app.</string>
+    <string name="ui_usage_access_service_body">The service may take a few seconds to connect. If the system settings show it is enabled but the app still says it is connecting, tap “Reconnect service” or turn the accessibility service off and on again.</string>
+    <string name="ui_usage_section_single">Repeated tapping</string>
+    <string name="ui_usage_single_body">In Workbench → Repeated tapping, choose the tap position and set the interval, count, or continuous mode. After confirming the safety timeout, tap Select tap position or Open floating window at the bottom.</string>
+    <string name="ui_usage_single_picker_body">In the target app, drag the crosshair and confirm the position. The floating window then appears; after you tap Start, a 3-second countdown runs before taps begin. You can stop at any time.</string>
+    <string name="ui_usage_section_scripts">Coordinate scripts</string>
+    <string name="ui_usage_scripts_body">In Workbench → Coordinate scripts, choose a script and tap Open floating window at the bottom to run it. In Settings → Script actions, you can create, edit, and reorder script actions.</string>
+    <string name="ui_usage_scripts_actions_body">Scripts support taps, long presses, swipes, step delays, and loops. Coordinates are saved for the current screen orientation; after rotating the device, confirm the position again.</string>
+    <string name="ui_usage_section_overlay">Overlay controls</string>
+    <string name="ui_usage_overlay_body">Drag the floating window anywhere. Tap plus to expand and minus to collapse; if expanded while docked to an edge, collapsing it returns it to its previous position. Starting a run while expanded collapses the window automatically so it does not cover the target content.</string>
+    <string name="ui_usage_overlay_running_body">While a run is in progress, you can still expand the window to adjust its position or mode, or stop immediately.</string>
+    <string name="ui_usage_section_safety">Safety stops</string>
+    <string name="ui_usage_safety_body">A run stops and shows a reason if the screen locks or turns off, a system or security interface opens, overlay permission is revoked, the screen orientation changes, coordinates overlap the floating window, or the system rejects a gesture.</string>
+    <string name="ui_usage_section_privacy">Privacy and updates</string>
+    <string name="ui_usage_privacy_body">Tap positions, intervals, scripts, and other settings are stored only on this device. Core features work offline; DotCtrl accesses GitHub only when you check for updates or download an APK. The accessibility service reads only the package name of the app that owns the focused window; it does not read screen text, UI control content, or passwords.</string>
+    <string name="ui_usage_version">Version %1$s · AGPL-3.0-only</string>
+</resources>

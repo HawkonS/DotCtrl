@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_agreement_section_scope">适用范围</string>
+    <string name="ui_agreement_scope_body">本软件用于 Android 屏幕点击与手势脚本相关的学习、研究和测试。请仅在您有权控制的设备、测试环境和应用中，并取得相应授权后使用。</string>
+    <string name="ui_agreement_section_usage">使用规范</string>
+    <string name="ui_agreement_usage_body">请勿将本软件用于侵犯隐私、欺骗、作弊、规避安全机制或其他违法违规用途。不得在未经授权的应用、账号、设备或环境中使用。用户应自行确认使用行为符合所在地法律法规、平台规则及第三方条款。</string>
+    <string name="ui_agreement_section_license">开源许可</string>
+    <string name="ui_agreement_license_body">本软件依据 GNU Affero General Public License v3.0 only（AGPL-3.0-only）开源许可证发布。您可以按该许可证查看、修改和再发布源代码，但须履行相应的开源义务并保留原项目及贡献者署名。</string>
+    <string name="ui_agreement_section_liability">责任说明</string>
+    <string name="ui_agreement_liability_body">本软件按现状提供，不承诺适用于任何特定用途。因不当使用、设备兼容性、系统限制、目标应用策略或第三方服务变化造成的后果由使用者自行承担。</string>
+    <string name="ui_agreement_liability_system_body">锁屏、系统或安全界面、厂商限制或目标应用的防护可能阻止手势执行；本软件不承诺绕过这些限制。</string>
+    <string name="ui_agreement_section_acceptance">协议同意</string>
+    <string name="ui_agreement_acceptance_body">使用本软件即表示您已阅读并同意本协议。如不同意，请停止使用并卸载本软件。</string>
+    <string name="ui_agreement_updated">更新日期：2026-12-20</string>
+    <string name="ui_usage_section_access">权限与连接</string>
+    <string name="ui_usage_access_body">点控需要开启「点控自动点击服务」和悬浮窗权限：前者用于在目标应用中派发点击、长按和滑动，后者用于显示选点标记与运行控制。请按权限页的引导分别开启并返回应用。</string>
+    <string name="ui_usage_access_service_body">服务连接可能需要几秒；如果系统设置显示已开启但仍提示正在连接，可点「重新连接服务」或重新打开无障碍服务。</string>
+    <string name="ui_usage_section_single">单点连点</string>
+    <string name="ui_usage_single_body">在「工作台 → 单点连点」选择点击位置，设置点击间隔、次数或持续运行；确认安全超时后，点底部「选择点击位置」或「打开浮窗」。</string>
+    <string name="ui_usage_single_picker_body">在目标应用中拖动准星并确认位置后，浮窗会显示在屏幕上；点开始后先倒计时 3 秒，再执行点击，期间可随时停止。</string>
+    <string name="ui_usage_section_scripts">坐标脚本</string>
+    <string name="ui_usage_scripts_body">在「工作台 → 坐标脚本」选择脚本，点底部「打开浮窗」运行；在「设置 → 脚本动作」中可以新建、编辑和排序脚本动作。</string>
+    <string name="ui_usage_scripts_actions_body">脚本支持点击、长按、滑动、步骤延时与循环；坐标按当前屏幕方向保存，切换方向后需要重新确认位置。</string>
+    <string name="ui_usage_section_overlay">浮窗控制</string>
+    <string name="ui_usage_overlay_body">浮窗可以拖动到任意位置。点加号展开、减号收起；贴边展开后收起会回到展开前的位置。展开状态点开始，浮窗会自动收起，避免挡住目标内容。</string>
+    <string name="ui_usage_overlay_running_body">运行中仍可展开浮窗，调整位置、模式或立即停止。</string>
+    <string name="ui_usage_section_safety">安全停止</string>
+    <string name="ui_usage_safety_body">锁屏或息屏、进入系统或安全界面、撤销悬浮窗权限、屏幕方向变化、坐标与浮窗重叠或系统拒绝手势时，任务会停止并显示原因。</string>
+    <string name="ui_usage_section_privacy">隐私与更新</string>
+    <string name="ui_usage_privacy_body">点击位置、间隔、脚本等配置只保存在本机。核心功能离线可用，仅在主动检查更新和下载 APK 时访问 GitHub。无障碍服务只读取当前焦点窗口所属应用的包名，不读取界面文字、控件内容或密码。</string>
+    <string name="ui_usage_version">版本 %1$s · AGPL-3.0-only</string>
+</resources>
