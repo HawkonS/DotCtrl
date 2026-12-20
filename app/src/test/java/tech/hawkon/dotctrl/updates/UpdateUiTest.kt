@@ -58,6 +58,54 @@ class UpdateUiTest {
         } finally { controller.pause().stop().destroy() }
     }
 
+    @Test fun releaseNotesRenderMarkdownHeadingsListsAndInlineStyles() {
+        val release = ReleaseInfo(
+            "1.2.0",
+            """
+                修复了 **重要问题**，并支持 `dotctrl@mail.hawkon.tech`。
+
+                ## 新增与界面
+
+                - 第一项改动
+                - 第二项改动
+
+                ### 修复与优化
+
+                1. 第一条
+                2. 第二条
+
+                更多信息：[发布页](https://github.com/HawkonS/DotCtrl/releases)
+
+                ```
+                code line
+                ```
+            """.trimIndent(),
+            "$RELEASES_URL/tag/v1.2.0",
+            ReleaseApk("$RELEASES_URL/download/v1.2.0/DotCtrl-1.2.0-release.apk", 100),
+        )
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        controller.get().setContent {
+            DotCtrlTheme(darkTheme = false) {
+                UpdateDialog(UpdateState(phase = UpdatePhase.AVAILABLE, release = release), {}, {}, {}, {}, {}, {})
+            }
+        }
+        try {
+            compose.onNodeWithText("修复了 重要问题，并支持 dotctrl@mail.hawkon.tech。").assertExists()
+            compose.onNodeWithText("新增与界面").assertExists()
+            compose.onNodeWithText("## 新增与界面").assertDoesNotExist()
+            compose.onNodeWithText("第一项改动").assertExists()
+            compose.onNodeWithText("- 第一项改动").assertDoesNotExist()
+            compose.onNodeWithText("修复与优化").assertExists()
+            compose.onNodeWithText("### 修复与优化").assertDoesNotExist()
+            compose.onNodeWithText("第一条").assertExists()
+            compose.onNodeWithText("更多信息：发布页").assertExists()
+            compose.onNodeWithText("code line").assertExists()
+            compose.onNodeWithText("[发布页](https://github.com/HawkonS/DotCtrl/releases)").assertDoesNotExist()
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
     @Test fun downloadPermissionReturnAndInstallerCancellationPreserveThePackage() {
         val backend = Downloads()
         val model = UpdateViewModel(object : ReleaseSource {

@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Update
@@ -18,6 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -91,6 +96,182 @@ internal fun UpdateHost(model: UpdateViewModel) {
     }
 }
 
+private val releaseHeading = Regex("^(#{1,6})\\s+(.+?)\\s*#*$")
+private val releaseBullet = Regex("^[-*+]\\s+(.+)$")
+private val releaseOrdered = Regex("^(\\d+)[.)]\\s+(.+)$")
+private val releaseDivider = Regex("^([-*_])(?:\\s*\\1){2,}\\s*$")
+private val releaseInline = Regex("\\[([^\\]]+)\\]\\(([^)\\s]+)\\)|\\*\\*([^*]+)\\*\\*|__([^_]+)__|`([^`]+)`")
+
+private sealed class ReleaseNoteBlock {
+    data class Heading(val level: Int, val text: String) : ReleaseNoteBlock()
+    data class Paragraph(val text: String) : ReleaseNoteBlock()
+    data class ListBlock(val items: List<ReleaseNoteItem>) : ReleaseNoteBlock()
+    data class Code(val text: String) : ReleaseNoteBlock()
+    object Divider : ReleaseNoteBlock()
+}
+
+private data class ReleaseNoteItem(val marker: String, val text: String)
+
+private fun parseReleaseNotes(notes: String): List<ReleaseNoteBlock> {
+    val blocks = mutableListOf<ReleaseNoteBlock>()
+    val paragraph = mutableListOf<String>()
+    val items = mutableListOf<ReleaseNoteItem>()
+    val code = mutableListOf<String>()
+    var inCode = false
+
+    fun flushParagraph() {
+        if (paragraph.isNotEmpty()) {
+            blocks += ReleaseNoteBlock.Paragraph(paragraph.joinToString("\n"))
+            paragraph.clear()
+        }
+    }
+    fun flushList() {
+        if (items.isNotEmpty()) {
+            blocks += ReleaseNoteBlock.ListBlock(items.toList())
+            items.clear()
+        }
+    }
+
+    for (rawLine in notes.replace("\r\n", "\n").replace('\r', '\n').lines()) {
+        if (inCode) {
+            if (rawLine.trimStart().startsWith("```")) {
+                if (code.isNotEmpty()) blocks += ReleaseNoteBlock.Code(code.joinToString("\n"))
+                code.clear()
+                inCode = false
+            } else {
+                code += rawLine
+            }
+            continue
+        }
+        val line = rawLine.trim()
+        if (line.startsWith("```")) {
+            flushParagraph()
+            flushList()
+            inCode = true
+            continue
+        }
+        if (line.isEmpty()) {
+            flushParagraph()
+            flushList()
+            continue
+        }
+        val heading = releaseHeading.matchEntire(line)
+        if (heading != null) {
+            flushParagraph()
+            flushList()
+            blocks += ReleaseNoteBlock.Heading(heading.groupValues[1].length, heading.groupValues[2])
+            continue
+        }
+        if (releaseDivider.matches(line)) {
+            flushParagraph()
+            flushList()
+            blocks += ReleaseNoteBlock.Divider
+            continue
+        }
+        val bullet = releaseBullet.matchEntire(line)
+        if (bullet != null) {
+            flushParagraph()
+            items += ReleaseNoteItem("•", bullet.groupValues[1])
+            continue
+        }
+        val ordered = releaseOrdered.matchEntire(line)
+        if (ordered != null) {
+            flushParagraph()
+            items += ReleaseNoteItem(ordered.groupValues[1] + ".", ordered.groupValues[2])
+            continue
+        }
+        flushList()
+        paragraph += line
+    }
+    if (inCode && code.isNotEmpty()) blocks += ReleaseNoteBlock.Code(code.joinToString("\n"))
+    flushParagraph()
+    flushList()
+    return blocks
+}
+
+private fun inlineReleaseMarkdown(text: String): AnnotatedString {
+    val builder = AnnotatedString.Builder()
+    var cursor = 0
+    for (match in releaseInline.findAll(text)) {
+        if (match.range.first > cursor) builder.append(text.substring(cursor, match.range.first))
+        val groups = match.groups
+        val label = groups[1]?.value
+        if (label != null) {
+            // Keep the visible label of a Markdown link; release notes stay non-interactive here.
+            builder.append(label)
+        } else if (groups[3] != null) {
+            builder.pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
+            builder.append(groups[3]!!.value)
+            builder.pop()
+        } else if (groups[4] != null) {
+            builder.pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
+            builder.append(groups[4]!!.value)
+            builder.pop()
+        } else if (groups[5] != null) {
+            builder.pushStyle(SpanStyle(fontFamily = FontFamily.Monospace))
+            builder.append(groups[5]!!.value)
+            builder.pop()
+        }
+        cursor = match.range.last + 1
+    }
+    if (cursor < text.length) builder.append(text.substring(cursor))
+    return builder.toAnnotatedString()
+}
+
+@Composable
+private fun ReleaseNotes(notes: String, modifier: Modifier = Modifier) {
+    val blocks = remember(notes) { parseReleaseNotes(notes) }
+    val bodyStyle = MaterialTheme.typography.bodyMedium
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        blocks.forEach { block ->
+            when (block) {
+                is ReleaseNoteBlock.Heading -> Text(
+                    inlineReleaseMarkdown(block.text),
+                    style = when (block.level) {
+                        1 -> MaterialTheme.typography.titleLarge
+                        2 -> MaterialTheme.typography.titleMedium
+                        3 -> MaterialTheme.typography.titleSmall
+                        else -> MaterialTheme.typography.labelLarge
+                    },
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                is ReleaseNoteBlock.Paragraph -> Text(
+                    inlineReleaseMarkdown(block.text),
+                    style = bodyStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                is ReleaseNoteBlock.ListBlock -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    block.items.forEach { item ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                            Text(item.marker, Modifier.width(18.dp), style = bodyStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                inlineReleaseMarkdown(item.text),
+                                Modifier.weight(1f),
+                                style = bodyStyle,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                is ReleaseNoteBlock.Code -> Surface(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                ) {
+                    Text(
+                        block.text,
+                        Modifier.padding(10.dp),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                ReleaseNoteBlock.Divider -> HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
+            }
+        }
+    }
+}
+
 @Composable
 internal fun UpdateDialog(state: UpdateState, onDismiss: () -> Unit, onDownload: () -> Unit,
     onCancel: () -> Unit, onInstall: () -> Unit, onCheck: () -> Unit, onReleasePage: () -> Unit) {
@@ -115,7 +296,7 @@ internal fun UpdateDialog(state: UpdateState, onDismiss: () -> Unit, onDownload:
                     }
                     UpdatePhase.CURRENT -> Text(context.getString(if (state.noRelease) R.string.update_no_release else R.string.update_current))
                     UpdatePhase.AVAILABLE -> {
-                        Text(state.release?.notes?.ifBlank { context.getString(R.string.update_no_notes) }.orEmpty())
+                        ReleaseNotes(state.release?.notes?.ifBlank { context.getString(R.string.update_no_notes) }.orEmpty())
                         if (state.release?.apk == null) Text(context.getString(R.string.update_no_apk))
                     }
                     UpdatePhase.DOWNLOADING -> {
