@@ -46,7 +46,9 @@ class RunControlsTest {
     private lateinit var controller: ServiceController<AutoClickAccessibilityService>
     private lateinit var service: AutoClickAccessibilityService
     private lateinit var accessibility: ShadowAccessibilityService
+    private lateinit var panel: LinearLayout
     private lateinit var run: View
+    private lateinit var toggle: View
     private lateinit var markers: View
 
     @Before fun prepareRun() {
@@ -67,9 +69,11 @@ class RunControlsTest {
         service.prepare()
         ShadowLooper.idleMainLooper()
         val manager = Shadow.extract<ShadowWindowManagerImpl>(service.getSystemService(WindowManager::class.java))
-        val panel = manager.views.filterIsInstance<LinearLayout>().single()
+        panel = manager.views.filterIsInstance<LinearLayout>().single()
         markers = manager.views.single { it !is LinearLayout }
-        run = (panel.getChildAt(0) as LinearLayout).getChildAt(0)
+        val header = panel.getChildAt(0) as LinearLayout
+        run = header.getChildAt(0)
+        toggle = header.getChildAt(header.childCount - 1)
     }
 
     @After fun destroyService() {
@@ -153,6 +157,42 @@ class RunControlsTest {
         service.stop()
         ShadowLooper.idleMainLooper()
         assertEquals(View.VISIBLE, markers.visibility)
+    }
+
+    @Test fun startingRunFromExpandedDockedPanelCollapsesItAndRestoresItsPosition() {
+        val params = panel.layoutParams as WindowManager.LayoutParams
+        val area = service.screenArea()
+        val compactWidth = params.width
+        val dockedX = area.left + area.width - compactWidth
+        params.x = dockedX
+
+        toggle.performClick()
+        ShadowLooper.idleMainLooper()
+        assertEquals("收起", toggle.contentDescription)
+        assertTrue(params.width > compactWidth)
+        assertTrue(params.x < dockedX)
+
+        run.performClick()
+        ShadowLooper.idleMainLooper()
+
+        assertEquals(RunPhase.COUNTDOWN, RuntimeState.status.value.phase)
+        assertEquals(compactWidth, params.width)
+        assertEquals(dockedX, params.x)
+        assertEquals("展开", toggle.contentDescription)
+    }
+
+    @Test fun expandingAgainDuringCountdownStaysOpen() {
+        run.performClick()
+        ShadowLooper.idleMainLooper()
+        assertEquals(RunPhase.COUNTDOWN, RuntimeState.status.value.phase)
+
+        toggle.performClick()
+        ShadowLooper.idleMainLooper()
+        assertEquals("收起", toggle.contentDescription)
+
+        advance(3_000)
+        assertEquals(RunPhase.RUNNING, RuntimeState.status.value.phase)
+        assertEquals("收起", toggle.contentDescription)
     }
 
     private fun advance(millis: Long) { ShadowLooper.getShadowMainLooper().idleFor(Duration.ofMillis(millis)) }

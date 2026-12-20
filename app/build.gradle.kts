@@ -22,8 +22,10 @@ android {
         applicationId = "tech.hawkon.dotctrl"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.1.2"
+        versionName = "1.1.3"
+        versionCode = requireNotNull(versionName).split('.').let { (major, minor, patch) ->
+            major.toInt() * 1_000_000 + minor.toInt() * 1_000 + patch.toInt()
+        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

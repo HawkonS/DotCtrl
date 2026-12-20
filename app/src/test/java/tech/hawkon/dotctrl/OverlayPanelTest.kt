@@ -100,6 +100,55 @@ class OverlayPanelTest {
         assertEquals(0, stops)
     }
 
+    @Test fun collapsingDockedPanelReturnsToPreExpandPosition() {
+        val panel = manager.views.last() as LinearLayout
+        val header = panel.getChildAt(0) as LinearLayout
+        val toggle = header.getChildAt(header.childCount - 1)
+        val params = panel.layoutParams as WindowManager.LayoutParams
+        val area = context.screenArea()
+        val compactWidth = params.width
+        val compactHeight = panel.measuredHeight
+        val dockedX = area.left + area.width - compactWidth
+        val dockedY = area.top + area.height - compactHeight
+        params.x = dockedX
+        params.y = dockedY
+
+        assertTrue(toggle.performClick())
+        ShadowLooper.idleMainLooper()
+        val expanded = panel.layoutParams as WindowManager.LayoutParams
+        assertTrue(expanded.width > compactWidth)
+        assertEquals(area.left + area.width - expanded.width, expanded.x)
+        assertTrue(expanded.y < dockedY)
+
+        assertTrue(toggle.performClick())
+        ShadowLooper.idleMainLooper()
+        val collapsed = panel.layoutParams as WindowManager.LayoutParams
+        assertEquals(compactWidth, collapsed.width)
+        assertEquals(dockedX, collapsed.x)
+        assertEquals(dockedY, collapsed.y)
+    }
+
+    @Test fun draggingExpandedPanelKeepsDraggedPositionOnCollapse() {
+        val panel = manager.views.last() as LinearLayout
+        val header = panel.getChildAt(0) as LinearLayout
+        val toggle = header.getChildAt(header.childCount - 1)
+        assertTrue(toggle.performClick())
+        ShadowLooper.idleMainLooper()
+        val params = panel.layoutParams as WindowManager.LayoutParams
+        val beforeX = params.x
+        val beforeY = params.y
+
+        drag(toggle, 10f, 10f, 80f, 80f)
+        assertEquals(beforeX + 70, params.x)
+        assertEquals(beforeY + 70, params.y)
+
+        assertTrue(toggle.performClick())
+        ShadowLooper.idleMainLooper()
+        val collapsed = panel.layoutParams as WindowManager.LayoutParams
+        assertEquals(beforeX + 70, collapsed.x)
+        assertEquals(beforeY + 70, collapsed.y)
+    }
+
     @Test fun pageNavigationUpdatesBodyAndKeyboardFocusWithoutReplacingHeader() {
         val panel = manager.views.last() as LinearLayout
         val header = panel.getChildAt(0) as LinearLayout
@@ -189,6 +238,23 @@ class OverlayPanelTest {
         ShadowLooper.idleMainLooper()
         assertEquals(1, starts)
         assertEquals(1, stops)
+    }
+
+    private fun drag(view: View, fromX: Float, fromY: Float, toX: Float, toY: Float) {
+        val downTime = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, fromX, fromY, 0)
+        val move = MotionEvent.obtain(downTime, downTime + 10, MotionEvent.ACTION_MOVE, toX, toY, 0)
+        val up = MotionEvent.obtain(downTime, downTime + 20, MotionEvent.ACTION_UP, toX, toY, 0)
+        try {
+            assertTrue(view.dispatchTouchEvent(down))
+            assertTrue(view.dispatchTouchEvent(move))
+            assertTrue(view.dispatchTouchEvent(up))
+        } finally {
+            down.recycle()
+            move.recycle()
+            up.recycle()
+        }
+        ShadowLooper.idleMainLooper()
     }
 
     private fun touch(view: View, action: Int, downTime: Long = SystemClock.uptimeMillis()) {

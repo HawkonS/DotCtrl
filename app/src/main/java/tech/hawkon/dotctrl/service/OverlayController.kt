@@ -49,6 +49,7 @@ class OverlayController(
     private var library = PresetLibrary()
     private var scriptMode = false
     private var minimized = true
+    private var positionBeforeExpand: Point? = null
     private var page = "main"
     private var statusText: TextView? = null
     private var runControl: SymbolButton? = null
@@ -139,12 +140,7 @@ class OverlayController(
         header.addView(statusText, LinearLayout.LayoutParams(0, dp(48), 1f))
         installDrag(statusText!!, root, parameters)
         val toggle = SymbolButton(context, "plus", pale).apply {
-            setOnClickListener {
-                minimized = !minimized
-                val pageChanged = page != "main"
-                page = "main"
-                if (pageChanged) refreshPanel() else updatePanelLayout()
-            }
+            setOnClickListener { setPanelExpanded(minimized) }
         }
         toggleControl = toggle
         header.addView(toggle, LinearLayout.LayoutParams(dp(48), dp(48)))
@@ -174,9 +170,31 @@ class OverlayController(
         updatePanelLayout(attach)
         if (attach) {
             collector = CoroutineScope(Dispatchers.Main.immediate).launch {
-                RuntimeState.status.collect(::updateRuntimeControls)
+                var wasActive = RuntimeState.status.value.active
+                RuntimeState.status.collect { state ->
+                    updateRuntimeControls(state)
+                    // Starting a run should give the target screen back to the user:
+                    // collapse once when the run becomes active, restoring its pre-expand
+                    // position. A later manual expand during the countdown is respected.
+                    if (state.active && !wasActive) setPanelExpanded(false)
+                    wasActive = state.active
+                }
             }
         }
+    }
+
+    private fun setPanelExpanded(expanded: Boolean) {
+        if (expanded == !minimized) return
+        if (expanded) {
+            positionBeforeExpand = Point(parameters.x, parameters.y)
+        } else {
+            positionBeforeExpand?.let { parameters.x = it.x; parameters.y = it.y }
+            positionBeforeExpand = null
+        }
+        minimized = !expanded
+        val pageChanged = page != "main"
+        page = "main"
+        if (pageChanged) refreshPanel() else updatePanelLayout()
     }
 
     private fun updatePanelLayout(attach: Boolean = false) {
@@ -325,6 +343,9 @@ class OverlayController(
                 MotionEvent.ACTION_MOVE -> {
                     if (abs(event.rawX - downX) > slop || abs(event.rawY - downY) > slop) moved = true
                     if (moved) {
+                        // Dragging while expanded chooses a new place; collapsing must not
+                        // pull the panel back to the position it had before expanding.
+                        if (params === parameters) positionBeforeExpand = null
                         val area = context.screenArea()
                         val halfX = if (centerAtEdge) root.width / 2 else 0
                         val halfY = if (centerAtEdge) root.height / 2 else 0
