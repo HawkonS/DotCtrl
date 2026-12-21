@@ -74,7 +74,10 @@ class OverlayController(
     fun updateDisplaySettings(languageChanged: Boolean) {
         if (languageChanged) {
             context = displayPreferences.language.localizedContext(baseContext)
-            if (panel != null && pickerViews.isEmpty()) refreshPanel()
+            if (panel != null && pickerViews.isEmpty()) {
+                refreshPanel()
+                script?.let(::renderMarkers)
+            }
         }
         applyDisplayOpacity()
     }
@@ -97,7 +100,11 @@ class OverlayController(
         }
     }
 
+    val hasActivePicker: Boolean get() = pickerViews.isNotEmpty()
+
     fun show(script: ClickScript, isScript: Boolean, settings: ClickSettings, library: PresetLibrary) {
+        cancelPick(notify = false)
+        panel?.visibility = View.VISIBLE
         this.script = script
         this.settings = settings
         this.library = library
@@ -401,7 +408,6 @@ class OverlayController(
         toolbar.addView(SymbolButton(context, "close", pale).apply { setOnClickListener { cancelPick() } }, LinearLayout.LayoutParams(dp(48), dp(48)))
         val toolbarParams = windowParams(dp(240).coerceAtMost(area.width), dp(60)).apply { x = area.left + dp(12); y = area.top + dp(16) }
         installDrag(title, toolbar, toolbarParams)
-        pickerViews += target
         pickerViews += toolbar
         applyViewOpacity(target, displayPreferences.overlayAlpha)
         applyViewOpacity(toolbar, displayPreferences.overlayAlpha)

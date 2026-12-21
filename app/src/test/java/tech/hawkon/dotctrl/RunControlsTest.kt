@@ -2,6 +2,7 @@ package tech.hawkon.dotctrl
 
 import android.app.KeyguardManager
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.PowerManager
 import android.os.SystemClock
@@ -158,6 +159,25 @@ class RunControlsTest {
         service.stop()
         ShadowLooper.idleMainLooper()
         assertEquals(View.VISIBLE, markers.visibility)
+    }
+
+    @Test fun nonOrientationConfigChangeKeepsRunningAndRotationPauses() {
+        run.performClick()
+        advance(3_000)
+        assertEquals(RunPhase.RUNNING, RuntimeState.status.value.phase)
+        assertEquals(1, accessibility.gesturesDispatched.size)
+
+        service.onConfigurationChanged(Configuration(context.resources.configuration).apply { fontScale = 1.5f })
+        ShadowLooper.idleMainLooper()
+        assertEquals(RunPhase.RUNNING, RuntimeState.status.value.phase)
+        assertEquals(1, accessibility.gesturesDispatched.size)
+
+        val orientation = if (context.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT)
+            Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+        service.onConfigurationChanged(Configuration(context.resources.configuration).apply { this.orientation = orientation })
+        ShadowLooper.idleMainLooper()
+        assertEquals(RunPhase.PAUSED, RuntimeState.status.value.phase)
+        assertEquals(2, accessibility.gesturesDispatched.size)
     }
 
     @Test fun startingRunFromExpandedDockedPanelCollapsesItAndRestoresItsPosition() {

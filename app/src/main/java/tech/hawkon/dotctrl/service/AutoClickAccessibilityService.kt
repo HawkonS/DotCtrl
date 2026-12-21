@@ -61,6 +61,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         displayContext = displayPreferences.language.localizedContext(this)
+        lastOrientation = resources.configuration.orientation
         instance = this
         repository = ScriptRepository(this)
         settingsStore = ClickSettingsStore(this)
@@ -90,6 +91,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
             RuntimeState.update { it.copy(message = context.getString(R.string.ui_allow_floating_windows_first), phase = RunPhase.ERROR) }
             return
         }
+        if (::overlay.isInitialized) overlay.cancelPick(notify = false)
         stop(context.getString(R.string.ui_prepared))
         scriptId = selectedScriptId
         prepared = true
@@ -143,9 +145,13 @@ class AutoClickAccessibilityService : AccessibilityService() {
     }
 
     private fun refreshPanel() {
+        // A configuration/language refresh while the user is picking must not silently remove
+        // picker windows; explicit prepare() cancels a leftover picker before showing a new panel.
+        if (::overlay.isInitialized && overlay.hasActivePicker) return
         runCatching {
             val script = currentScript()
             overlay.show(script, scriptId != null, settingsStore.read(), presetStore.read())
+            AccessibilityKeepAliveService.ensureRunning(this)
         }.onFailure { reportError(context.errorText(it.message) ?: context.getString(R.string.ui_could_not_read_the_script)) }
     }
 
@@ -409,8 +415,15 @@ class AutoClickAccessibilityService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (::overlay.isInitialized) overlay.cancelPick()
-        if (RuntimeState.status.value.active) pauseForRotation()
+        // Services also receive font scale, locale, dark-mode and keyboard changes. Only an
+        // orientation change invalidates the selected screen area / active picker.
+        val orientationChanged = lastOrientation != Configuration.ORIENTATION_UNDEFINED &&
+            lastOrientation != newConfig.orientation
+        lastOrientation = newConfig.orientation
+        if (orientationChanged) {
+            if (::overlay.isInitialized) overlay.cancelPick()
+            if (RuntimeState.status.value.active) pauseForRotation()
+        }
         if (prepared && !pointSelectionOnly) refreshPanel()
     }
 

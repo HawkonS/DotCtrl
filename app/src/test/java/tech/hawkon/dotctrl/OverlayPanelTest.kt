@@ -55,6 +55,20 @@ class OverlayPanelTest {
         assertTrue(manager.views.isEmpty())
     }
 
+    @Test fun showingAnOverlayDismissesALeftoverPickerAndRestoresThePanel() {
+        val panel = manager.views.first { it is LinearLayout }
+        val baseline = manager.views.size
+        overlay.pick("Pick position", onSelected = {})
+        ShadowLooper.idleMainLooper()
+        assertEquals(baseline + 2, manager.views.size)
+        assertEquals(View.GONE, panel.visibility)
+
+        overlay.show(settings.asScript(), false, settings, PresetLibrary())
+        ShadowLooper.idleMainLooper()
+        assertEquals(baseline, manager.views.size)
+        assertEquals(View.VISIBLE, panel.visibility)
+    }
+
     @Test fun expandingAndCollapsingKeepWindowHeaderAndBodyAttached() {
         val panel = manager.views.last() as LinearLayout
         val header = panel.getChildAt(0) as LinearLayout
