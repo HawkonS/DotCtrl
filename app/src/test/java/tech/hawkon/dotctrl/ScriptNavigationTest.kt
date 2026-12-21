@@ -4,9 +4,14 @@ import android.content.ComponentName
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Rule
 import org.junit.Test
@@ -18,6 +23,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSettings
 import tech.hawkon.dotctrl.data.AppLanguage
 import tech.hawkon.dotctrl.data.DisplayPreferences
+import tech.hawkon.dotctrl.data.ScriptRepository
+import tech.hawkon.dotctrl.data.ScriptStep
 import tech.hawkon.dotctrl.service.AutoClickAccessibilityService
 import tech.hawkon.dotctrl.service.RuntimeState
 import tech.hawkon.dotctrl.service.RuntimeStatus
@@ -93,6 +100,70 @@ class ScriptNavigationTest {
             compose.onNodeWithText("设置").performClick()
             compose.waitForIdle()
             compose.onNodeWithText("通用").assertIsDisplayed()
+        } finally {
+            cleanup()
+        }
+    }
+
+    @Test fun unsavedScriptEditsSurviveActivityRecreation() {
+        launch()
+        try {
+            openScriptActions()
+            compose.onNodeWithText("新建脚本").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("编辑脚本").assertIsDisplayed()
+            compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("未保存草稿")
+            compose.waitForIdle()
+            compose.runOnIdle { controller.get().recreate() }
+            compose.waitForIdle()
+            compose.onNodeWithText("编辑脚本").assertIsDisplayed()
+            compose.onAllNodes(hasSetTextAction())[0].assertTextContains("未保存草稿")
+        } finally {
+            cleanup()
+        }
+    }
+
+    @Test fun unsavedScriptEditsSurviveBackgroundAndResume() {
+        launch()
+        try {
+            openScriptActions()
+            compose.onNodeWithText("新建脚本").performClick()
+            compose.waitForIdle()
+            compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("后台草稿")
+            compose.waitForIdle()
+            compose.runOnIdle {
+                controller.pause()
+                controller.resume()
+            }
+            compose.waitForIdle()
+            compose.onAllNodes(hasSetTextAction())[0].assertTextContains("后台草稿")
+        } finally {
+            cleanup()
+        }
+    }
+
+    @Test fun floatingWindowStepsAreNotOverwrittenByTheStaleEditorDraft() {
+        launch()
+        try {
+            openScriptActions()
+            compose.onNodeWithText("新建脚本").performClick()
+            compose.waitForIdle()
+            compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("浮窗草稿")
+            compose.waitForIdle()
+            compose.onNodeWithText("打开动作浮窗").performScrollTo().performClick()
+            compose.waitForIdle()
+
+            // Simulate the accessibility service adding an action to the persisted script.
+            compose.runOnIdle {
+                val repository = ScriptRepository(context)
+                val saved = repository.load().first { it.name == "浮窗草稿" }
+                repository.upsert(saved.copy(steps = listOf(ScriptStep(id = "added-by-overlay",
+                    x = .2f, y = .3f, delayMs = 0, durationMs = 80))))
+                controller.pause()
+                controller.resume()
+            }
+            compose.waitForIdle()
+            compose.onNodeWithText("动作 1").assertExists()
         } finally {
             cleanup()
         }

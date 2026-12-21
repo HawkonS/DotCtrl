@@ -67,6 +67,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import java.util.UUID
 
 private const val ABOUT_INFO_AGREEMENT = "agreement"
@@ -99,6 +101,7 @@ fun DotCtrlApp(
     var overlayAllowed by remember { mutableStateOf(AndroidSettings.canDrawOverlays(context)) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingDraftJson by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedScriptId by rememberSaveable { mutableStateOf<String?>(null) }
     var permissionDialog by rememberSaveable { mutableStateOf<String?>(null) }
     var quickSetup by rememberSaveable { mutableStateOf(false) }
@@ -130,10 +133,18 @@ fun DotCtrlApp(
             ensureBuiltInScripts(stored, context.screenArea().orientation).also {
                 if (it != stored) repository.save(it)
             }
-        }.onSuccess {
-            scripts = it
-            if (selectedScriptId == null || it.none { script -> script.id == selectedScriptId }) {
-                selectedScriptId = it.firstOrNull { script -> script.builtIn }?.id ?: it.firstOrNull()?.id
+        }.onSuccess { loaded ->
+            val draft = editingId?.let { id ->
+                editingDraftJson?.let { runCatching { AppJson.format.decodeFromString<ClickScript>(it) }.getOrNull() }
+                    ?.takeIf { it.id == id }
+            }
+            val merged = if (draft == null) loaded else {
+                val withDraft = loaded.map { if (it.id == draft.id) draft else it }
+                if (withDraft.any { it.id == draft.id }) withDraft else withDraft + draft
+            }
+            scripts = merged
+            if (selectedScriptId == null || merged.none { script -> script.id == selectedScriptId }) {
+                selectedScriptId = merged.firstOrNull { script -> script.builtIn }?.id ?: merged.firstOrNull()?.id
             }
             loadFailure = null
         }
@@ -163,10 +174,11 @@ fun DotCtrlApp(
         val editing = scripts.firstOrNull { it.id == editingId }
         if (editing == null) {
             editingId = null
+            editingDraftJson = null
             return true
         }
         return runCatching { editing.validate(); repository.upsert(editing) }
-            .onSuccess { editingId = null }
+            .onSuccess { editingId = null; editingDraftJson = null }
             .onFailure { message(context.errorText(it.message) ?: context.getString(R.string.ui_correct_the_script_settings_first)) }
             .isSuccess
     }
@@ -207,6 +219,7 @@ fun DotCtrlApp(
     }
     fun updateScript(script: ClickScript) {
         scripts = scripts.map { if (it.id == script.id) script else it }
+        editingDraftJson = AppJson.format.encodeToString(script)
     }
     fun showOverlay(id: String?, autoPickSingle: Boolean = false) {
         runCatching {
@@ -214,10 +227,14 @@ fun DotCtrlApp(
                 context.getString(R.string.ui_enable_accessibility_and_overlay_permissions_first)
             }
             if (id == null) settingsStore.write(single) else {
-                val script = scripts.first { it.id == id }
+                val script = scripts.firstOrNull { it.id == id }
+                    ?: error(context.getString(R.string.ui_the_script_has_been_deleted))
                 script.validate()
                 check(loadFailure == null) { context.getString(R.string.ui_the_local_script_file_is_invalid_and_cannot_be_overwritten) }
                 repository.upsert(script)
+                // The draft is now on disk. Drop it before the floating window can add steps;
+                // otherwise ON_RESUME would merge this older draft over those new steps.
+                if (editingId == id) editingDraftJson = null
             }
             val service = AutoClickAccessibilityService.instance ?: error(context.getString(R.string.ui_the_service_is_not_connected_try_again_shortly))
             service.prepare(id, autoPickSingle = autoPickSingle)
@@ -225,7 +242,7 @@ fun DotCtrlApp(
         }.onFailure { message(context.errorText(it.message) ?: context.getString(R.string.ui_could_not_show_the_floating_window)) }
     }
 
-    DisposableEffect(owner) {
+    DisposableEffect(owner, context) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) reload() }
         owner.lifecycle.addObserver(observer)
         reload()
@@ -513,8 +530,8 @@ fun DotCtrlApp(
                     SettingsPage(
                         updates = updates,
                         scriptPage = scriptsPage,
-                        onScriptsClick = { scriptsPage = true; aboutPage = false; aboutInfoPage = null; editingId = null },
-                        onAboutClick = { scriptsPage = false; aboutPage = true; aboutInfoPage = null; editingId = null },
+                        onScriptsClick = { scriptsPage = true; aboutPage = false; aboutInfoPage = null; editingId = null; editingDraftJson = null },
+                        onAboutClick = { scriptsPage = false; aboutPage = true; aboutInfoPage = null; editingId = null; editingDraftJson = null },
                         themeMode = themeMode,
                         onThemeModeChange = onThemeModeChange,
                         language = language,
@@ -532,10 +549,13 @@ fun DotCtrlApp(
                         onNewScript = {
                             val created = ClickScript(name = context.getString(R.string.ui_script, scripts.size + 1), orientation = context.screenArea().orientation)
                             runCatching { repository.upsert(created) }.onSuccess {
-                                scripts = repository.load(); editingId = created.id; selectedScriptId = created.id
+                                scripts = scripts + created
+                                editingId = created.id
+                                editingDraftJson = null
+                                selectedScriptId = created.id
                             }.onFailure { message(context.errorText(it.message) ?: context.getString(R.string.ui_could_not_create)) }
                         },
-                        onEditScript = { editingId = it; selectedScriptId = it },
+                        onEditScript = { editingId = it; editingDraftJson = null; selectedScriptId = it },
                         onShowScript = { id ->
                             selectedScriptId = id
                             if (permissionsReady) showOverlay(id) else {
@@ -547,12 +567,12 @@ fun DotCtrlApp(
                         onChangeScript = ::updateScript,
                         onSaveScript = { edited ->
                             runCatching { edited.validate(); repository.upsert(edited) }
-                                .onSuccess { message(context.getString(R.string.ui_script_saved)); selectedScriptId = edited.id }
+                                .onSuccess { editingDraftJson = null; message(context.getString(R.string.ui_script_saved)); selectedScriptId = edited.id }
                                 .onFailure { message(context.errorText(it.message) ?: context.getString(R.string.ui_invalid_settings)) }
                         },
                         onCloseScript = { edited ->
                             runCatching { edited.validate(); repository.upsert(edited) }
-                                .onSuccess { editingId = null; selectedScriptId = edited.id }
+                                .onSuccess { editingId = null; editingDraftJson = null; selectedScriptId = edited.id }
                                 .onFailure { message(context.errorText(it.message) ?: context.getString(R.string.ui_correct_the_script_settings_first)) }
                         },
                         onImportConfig = { configImporter.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
