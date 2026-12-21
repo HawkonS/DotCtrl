@@ -4,6 +4,7 @@ import android.app.DownloadManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.content.pm.SigningInfo
 import android.os.Build
@@ -20,7 +21,7 @@ import org.robolectric.shadows.*
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [26, 35])
+@Config(sdk = [26, 28, 29, 35])
 class AndroidUpdateDownloadsTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val release = ReleaseInfo("1.0.8", "Notes", "$RELEASES_URL/tag/v1.0.8",
@@ -45,6 +46,25 @@ class AndroidUpdateDownloadsTest {
         backend.discard(task)
         assertNull(backend.restore())
         assertNull(manager.getRequest(task.id))
+    }
+
+    @Test fun packageInspectionRequestsBothCertificateApisOnAndroid9And10() {
+        for (sdk in listOf(28, 29)) {
+            val flags = updatePackageQueryFlags(sdk)
+            assertTrue(flags and PackageManager.GET_SIGNING_CERTIFICATES != 0)
+            assertTrue(flags and PackageManager.GET_SIGNATURES != 0)
+        }
+        assertEquals(PackageManager.GET_SIGNATURES, updatePackageQueryFlags(26))
+    }
+
+    @Test fun packageInspectionFallsBackToLegacySignaturesWhenSigningInfoIsMissing() {
+        val backend = AndroidUpdateDownloads(context)
+        val file = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "updates/DotCtrl-1.0.8.apk")
+        file.parentFile!!.mkdirs(); file.writeText("test")
+        val packages = Shadow.extract<ShadowPackageManager>(context.packageManager)
+        packages.installPackage(legacyInfo("1.0.7", 8, "001122"))
+        packages.setPackageArchiveInfo(file.absolutePath, legacyInfo("1.0.8", 9, "001122"))
+        backend.verify(DownloadTask(1, release))
     }
 
     @Test fun packageInspectionChecksVersionAndSignatures() {
@@ -84,6 +104,13 @@ class AndroidUpdateDownloadsTest {
         assertThrows(IllegalArgumentException::class.java) {
             FileProvider.getUriForFile(context, "${context.packageName}.updates", File(context.filesDir, "scripts.json"))
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun legacyInfo(version: String, code: Int, certificate: String) = PackageInfo().apply {
+        packageName = context.packageName; versionName = version; versionCode = code
+        applicationInfo = ApplicationInfo().apply { packageName = context.packageName; minSdkVersion = 26 }
+        signatures = arrayOf(Signature(certificate))
     }
 
     @Suppress("DEPRECATION")

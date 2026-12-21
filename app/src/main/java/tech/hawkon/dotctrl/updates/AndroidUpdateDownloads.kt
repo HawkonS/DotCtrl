@@ -14,6 +14,11 @@ import tech.hawkon.dotctrl.R
 import java.io.File
 import java.security.MessageDigest
 
+@Suppress("DEPRECATION")
+internal fun updatePackageQueryFlags(sdk: Int): Int =
+    if (sdk >= 28) PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+    else PackageManager.GET_SIGNATURES
+
 internal class AndroidUpdateDownloads(private val context: Context) : UpdateDownloads {
     private val manager = context.getSystemService(DownloadManager::class.java)
     private val preferences = context.getSharedPreferences("app_update", Context.MODE_PRIVATE)
@@ -89,7 +94,9 @@ internal class AndroidUpdateDownloads(private val context: Context) : UpdateDown
             }
             if (!hash.digest().hex().equals(expected, ignoreCase = true)) throw UpdateException(UpdateError.INVALID_APK)
         }
-        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        // API 28/29 only collect certificates in getPackageArchiveInfo when GET_SIGNATURES is
+        // present; include it on those releases while still requesting SigningInfo.
+        val flags = updatePackageQueryFlags(Build.VERSION.SDK_INT)
         @Suppress("DEPRECATION")
         val installed = context.packageManager.getPackageInfo(context.packageName, flags)
         val candidate = context.packageManager.getPackageArchiveInfo(file.absolutePath, flags)
@@ -101,7 +108,8 @@ internal class AndroidUpdateDownloads(private val context: Context) : UpdateDown
 
     @Suppress("DEPRECATION")
     private fun identity(info: PackageInfo): PackageIdentity {
-        val signatures = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else info.signatures
+        val modern = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners?.takeIf { it.isNotEmpty() } else null
+        val signatures = modern ?: info.signatures
         return PackageIdentity(info.packageName, info.versionName.orEmpty(),
             if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong(),
             signatures.orEmpty().map { MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).hex() }.toSet())
