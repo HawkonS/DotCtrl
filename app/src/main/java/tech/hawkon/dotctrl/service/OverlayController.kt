@@ -457,7 +457,21 @@ class OverlayController(
             location[1] + view.height < min(start.second, end.second) - 1 || location[1] > max(start.second, end.second) + 1)
     }
 
-    fun dismiss() { cancelPick(notify = false); clearMarkers(); removePanel(); page = "main" }
+    /**
+     * A point inside our own window's padding, not on any control. The accessibility service
+     * dispatches a 1ms no-op tap there to cancel a gesture still in progress; the tap is
+     * consumed by our root view and cannot click the app underneath.
+     */
+    fun safeCancellationTap(): Pair<Float, Float>? {
+        val root = panel ?: return null
+        if (!root.isAttachedToWindow || root.windowToken == null || root.width <= dp(6) || root.height <= dp(6)) return null
+        val location = IntArray(2)
+        root.getLocationOnScreen(location)
+        val inset = dp(3).toFloat()
+        return (location[0] + inset) to (location[1] + inset)
+    }
+
+    fun dismiss() { cancelPick(notify = false); clearMarkers(); removePanel(); script = null; page = "main" }
     private fun removePanel() {
         collector?.cancel(); collector = null
         panel?.let { runCatching { manager.removeView(it) } }

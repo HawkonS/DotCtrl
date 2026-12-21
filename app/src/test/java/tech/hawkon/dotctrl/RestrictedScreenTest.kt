@@ -144,7 +144,8 @@ class RestrictedScreenTest {
         assertEquals(RunPhase.STOPPED, RuntimeState.status.value.phase)
         assertEquals("进入系统或安全界面，已停止", RuntimeState.status.value.message)
         advance(5_000)
-        assertEquals(1, accessibility.gesturesDispatched.size)
+        // The original gesture plus the 1ms no-op gesture dispatched to cancel it.
+        assertEquals(2, accessibility.gesturesDispatched.size)
     }
 
     @Test fun focusedSystemUiWindowWhileRunningStopsFromWindowsChangedEvent() {

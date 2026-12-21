@@ -48,6 +48,9 @@ class AutoClickAccessibilityService : AccessibilityService() {
     private var presetPickRequestId: String? = null
     private var initialArea: ScreenArea? = null
     private var restrictedPackage: String? = null
+    private var lastOrientation: Int = Configuration.ORIENTATION_UNDEFINED
+    private var gestureToken: Int = 0
+    private var gestureInFlight: Boolean = false
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -151,7 +154,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
     }
 
     private fun startRun() {
-        if (RuntimeState.status.value.active || !prepared || pointSelectionOnly) return
+        if (RuntimeState.status.value.active || !prepared || pointSelectionOnly || gestureInFlight) return
         val script = runCatching {
             currentScript().also {
                 it.validate()
@@ -214,23 +217,58 @@ class AutoClickAccessibilityService : AccessibilityService() {
             .addStroke(GestureDescription.StrokeDescription(path, 0, step.durationMs)).build()
         return withTimeoutOrNull(step.durationMs + 2_000) {
             suspendCancellableCoroutine { continuation ->
+                val token = ++gestureToken
+                gestureInFlight = true
                 val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription?) {
+                        if (token == gestureToken) gestureInFlight = false
                         if (continuation.isActive) continuation.resume(true)
                     }
                     override fun onCancelled(gestureDescription: GestureDescription?) {
+                        if (token == gestureToken) gestureInFlight = false
                         if (continuation.isActive) continuation.resume(false)
                     }
                 }, Handler(Looper.getMainLooper()))
-                if (!accepted && continuation.isActive) continuation.resume(false)
+                if (!accepted) {
+                    if (token == gestureToken) gestureInFlight = false
+                    if (continuation.isActive) continuation.resume(false)
+                }
             }
         } ?: false
+    }
+
+    /**
+     * dispatchGesture cancels any gesture already in progress when a new gesture is dispatched.
+     * Send a 1ms tap inside our own panel padding (consumed by the overlay, never a control) so
+     * stop, timeout, screen-off and interrupt paths really end an in-flight long press/swipe.
+     */
+    private fun cancelInFlightGesture() {
+        if (!gestureInFlight || !::overlay.isInitialized) return
+        val point = overlay.safeCancellationTap()
+        if (point == null) {
+            // The overlay is detached or unexpectedly tiny; do not leave every future run
+            // permanently blocked. The next real gesture dispatch will also cancel the old one.
+            gestureInFlight = false
+            return
+        }
+        val path = Path().apply { moveTo(point.first, point.second) }
+        val cancel = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 1)).build()
+        if (!dispatchGesture(cancel, null, Handler(Looper.getMainLooper()))) {
+            gestureInFlight = false
+        } else {
+            // The old gesture's cancel callback normally clears this immediately. Do not let
+            // a missing callback block every future run.
+            val token = gestureToken
+            Handler(Looper.getMainLooper()).postDelayed({ if (token == gestureToken) gestureInFlight = false }, 1_000)
+        }
     }
 
     fun stop(reason: String = context.getString(R.string.ui_stopped)) {
         runJob?.cancel()
         runJob = null
         initialArea = null
+        cancelInFlightGesture()
         RuntimeState.update { it.copy(phase = RunPhase.STOPPED, message = reason, progress = "", countdownSeconds = 0) }
     }
 

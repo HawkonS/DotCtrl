@@ -142,7 +142,8 @@ class RunControlsTest {
 
         assertEquals(RunPhase.STOPPED, RuntimeState.status.value.phase)
         assertEquals("开始", run.contentDescription)
-        assertEquals(2, accessibility.gesturesDispatched.size)
+        // The original gesture plus the 1ms cancellation gesture sent to the overlay.
+        assertEquals(3, accessibility.gesturesDispatched.size)
     }
 
     @Test fun coordinateMarkersAreHiddenBeforeGesturesAndRestoredAfterStopping() {
