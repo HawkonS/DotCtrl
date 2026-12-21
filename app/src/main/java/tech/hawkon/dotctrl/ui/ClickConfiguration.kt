@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,18 +47,38 @@ import tech.hawkon.dotctrl.data.*
 import tech.hawkon.dotctrl.service.RuntimeState
 import java.util.UUID
 
+private val screenPointSaver = listSaver<ScreenPoint?, Any>(
+    save = { point -> if (point == null) emptyList() else listOf(point.x, point.y, point.orientation) },
+    restore = { values ->
+        if (values.isEmpty()) null
+        else ScreenPoint(values[0] as Float, values[1] as Float, values[2] as Int)
+    },
+)
+
+private val clickModeSaver = listSaver<ClickMode, Any>(
+    save = { mode -> listOf<Any>(mode.intervalMs, mode.repeatCount, mode.continuous,
+        mode.gestureType.name, mode.gestureDurationMs, mode.timeoutMinutes) },
+    restore = { values ->
+        runCatching {
+            ClickMode(intervalMs = values[0] as Long, repeatCount = values[1] as Int,
+                continuous = values[2] as Boolean, gestureType = GestureType.valueOf(values[3] as String),
+                gestureDurationMs = values[4] as Long, timeoutMinutes = values[5] as Int)
+        }.getOrNull()
+    },
+)
+
 @Composable
 internal fun SingleEditor(value: ClickSettings, library: PresetLibrary, onChange: (ClickSettings) -> Boolean,
     onPresetsChange: (PresetLibrary) -> Boolean, onPickPosition: (String, ScreenPoint?) -> Boolean,
     enabled: Boolean, cardMinHeight: Dp) {
     val context = LocalContext.current
-    var dialog by remember { mutableStateOf<String?>(null) }
-    var modeReturnDialog by remember { mutableStateOf<String?>(null) }
-    var modeEditorCanSaveAsPreset by remember { mutableStateOf(false) }
-    var modePresetBeingEditedId by remember { mutableStateOf<String?>(null) }
-    var positionPickRequestId by remember { mutableStateOf<String?>(null) }
-    var positionPresetBeingEditedId by remember { mutableStateOf<String?>(null) }
-    var pendingPositionPoint by remember { mutableStateOf<ScreenPoint?>(null) }
+    var dialog by rememberSaveable { mutableStateOf<String?>(null) }
+    var modeReturnDialog by rememberSaveable { mutableStateOf<String?>(null) }
+    var modeEditorCanSaveAsPreset by rememberSaveable { mutableStateOf(false) }
+    var modePresetBeingEditedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var positionPickRequestId by rememberSaveable { mutableStateOf<String?>(null) }
+    var positionPresetBeingEditedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingPositionPoint by rememberSaveable(stateSaver = screenPointSaver) { mutableStateOf<ScreenPoint?>(null) }
     var customPositionDraftId by rememberSaveable { mutableStateOf<String?>(null) }
     val mode = ClickMode.from(value)
     val selectedPosition = library.positions.firstOrNull { it.matches(value) }
@@ -386,7 +407,9 @@ internal fun PresetSettings(library: PresetLibrary, current: ClickSettings, enab
     var returnToEditor by rememberSaveable { mutableStateOf(false) }
     val position = positionJson?.let { AppJson.format.decodeFromString<PositionPreset>(it) }
     val pickResult by RuntimeState.positionPickResults.collectAsStateWithLifecycle()
-    var mode by remember { mutableStateOf<ModePreset?>(null) }
+    // The row's target preset and the nested editor's draft both survive recreation.
+    var modeJson by rememberSaveable { mutableStateOf<String?>(null) }
+    val mode = modeJson?.let { runCatching { AppJson.format.decodeFromString<ModePreset>(it) }.getOrNull() }
     var deletePosition by remember { mutableStateOf<PositionPreset?>(null) }
     var deleteMode by remember { mutableStateOf<ModePreset?>(null) }
     fun pickPosition(draft: PositionPreset, initial: ScreenPoint?) {
@@ -434,8 +457,10 @@ internal fun PresetSettings(library: PresetLibrary, current: ClickSettings, enab
                     } else library.allModes.forEach { item ->
                         val builtIn = item.id.startsWith("builtin-")
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { mode = if (builtIn) ModePreset(name = context.getString(R.string.ui_copy, item.displayName(context)), mode = item.mode) else item },
-                                modifier = Modifier.weight(1f)) {
+                            TextButton(onClick = {
+                                val target = if (builtIn) ModePreset(name = context.getString(R.string.ui_copy, item.displayName(context)), mode = item.mode) else item
+                                modeJson = AppJson.format.encodeToString(target)
+                            }, modifier = Modifier.weight(1f)) {
                                 Text(item.displayName(context), modifier = Modifier.fillMaxWidth(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (builtIn) Text(context.getString(R.string.ui_built_in), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
@@ -454,7 +479,7 @@ internal fun PresetSettings(library: PresetLibrary, current: ClickSettings, enab
             },
             confirmButton = {
                 if (positions) TextButton(onClick = { page = null }) { Text(context.getString(R.string.ui_close)) }
-                else TextButton(onClick = { mode = ModePreset(name = "", mode = ClickMode.from(current)) }) {
+                else TextButton(onClick = { modeJson = AppJson.format.encodeToString(ModePreset(name = "", mode = ClickMode.from(current))) }) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Text(context.getString(R.string.ui_new))
                 }
             },
@@ -468,11 +493,11 @@ internal fun PresetSettings(library: PresetLibrary, current: ClickSettings, enab
         }, onPick = { draft -> pickPosition(draft, ScreenPoint(draft.x, draft.y, draft.orientation)) })
     }
     mode?.let { initial ->
-        ModeEditorDialog(initial.mode, initialName = initial.name, onDismiss = { mode = null }, onSave = { values, name ->
+        ModeEditorDialog(initial.mode, initialName = initial.name, onDismiss = { modeJson = null }, onSave = { values, name ->
             val edited = initial.copy(name = name.orEmpty(), mode = values)
             val updated = if (library.modes.any { it.id == edited.id }) library.modes.map { if (it.id == edited.id) edited else it }
                 else library.modes + edited
-            if (onChange(library.copy(modes = updated))) mode = null
+            if (onChange(library.copy(modes = updated))) modeJson = null
         })
     }
     if (deletePosition != null || deleteMode != null) AlertDialog(
@@ -549,11 +574,11 @@ private fun ModeEditorDialog(initial: ClickMode, initialName: String? = null, ti
     allowSaveAsPreset: Boolean = true,
     onDismiss: () -> Unit, onSave: (ClickMode, String?) -> Unit) {
     val context = LocalContext.current
-    var draft by remember { mutableStateOf(initial) }
-    var name by remember { mutableStateOf(initialName.orEmpty()) }
-    var namingStep by remember { mutableStateOf(false) }
-    var advanced by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var draft by rememberSaveable(stateSaver = clickModeSaver) { mutableStateOf(initial) }
+    var name by rememberSaveable(initialName) { mutableStateOf(initialName.orEmpty()) }
+    var namingStep by rememberSaveable { mutableStateOf(false) }
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
     val scroll = rememberScrollState()
     if (namingStep) {
         ModeNameDialog(name = name, onNameChange = { name = it }, mode = draft,
