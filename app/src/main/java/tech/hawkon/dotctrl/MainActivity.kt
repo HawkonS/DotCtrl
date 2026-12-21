@@ -1,9 +1,13 @@
 package tech.hawkon.dotctrl
 
+import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -23,9 +27,21 @@ import tech.hawkon.dotctrl.ui.DotCtrlTheme
 import tech.hawkon.dotctrl.ui.ThemeMode
 
 class MainActivity : ComponentActivity() {
+    private fun applySystemBarStyle(darkMode: Boolean) {
+        val scrim = Color.TRANSPARENT
+        enableEdgeToEdge(
+            statusBarStyle = if (darkMode) SystemBarStyle.dark(scrim) else SystemBarStyle.light(scrim, scrim),
+            navigationBarStyle = if (darkMode) SystemBarStyle.dark(scrim) else SystemBarStyle.light(scrim, scrim),
+        )
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        val savedTheme = ThemeMode.fromStorage(getSharedPreferences("app_preferences", MODE_PRIVATE).getString("theme_mode", null))
+        val systemDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val initialDark = savedTheme == ThemeMode.DARK || (savedTheme == ThemeMode.SYSTEM && systemDark)
+        setTheme(if (initialDark) R.style.Theme_DotCtrl_Dark else R.style.Theme_DotCtrl)
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        applySystemBarStyle(initialDark)
         val updates = ViewModelProvider(this, UpdateViewModel.factory(this))[UpdateViewModel::class.java]
         setContent {
             val displayPreferences = remember { DisplayPreferences(this) }
@@ -42,6 +58,7 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
+            LaunchedEffect(darkMode) { applySystemBarStyle(darkMode) }
             CompositionLocalProvider(
                 LocalContext provides localizedContext,
                 LocalConfiguration provides localizedContext.resources.configuration,
