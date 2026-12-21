@@ -3,9 +3,9 @@
     <string name="accessibility_service_name">点控自动点击服务</string>
     <string name="accessibility_service_description">用于按你设置的屏幕坐标执行点击、长按和滑动，并读取当前焦点窗口所属应用的包名，以避开系统或安全界面。不会读取屏幕文字、控件内容或密码，也不记录其他应用中的操作。</string>
     <string name="ui_could_not_load_presets_your_data_has_been_preserved">常用配置读取失败，原数据已保留</string>
-    <string name="ui_could_not_read_the_script_file_the_original_file_has_been_preserved">脚本文件读取失败，原文件已保留：%1$s</string>
+    <string name="ui_could_not_read_the_script_file_the_original_file_has_been_preserved">脚本文件读取失败，原文件已保留：%1$s。可在“设置 → 存储”中导入备份恢复。</string>
     <string name="ui_could_not_save">保存失败</string>
-    <string name="ui_repair_the_local_script_file_before_saving">请先修复本地脚本文件再写入</string>
+    <string name="ui_repair_the_local_script_file_before_saving">请先修复本地脚本文件或导入备份再写入</string>
     <string name="ui_the_service_is_not_connected_try_again_shortly">服务尚未连接，请稍后重试</string>
     <string name="ui_could_not_open_the_position_picker">无法打开选点浮窗</string>
     <string name="ui_enable_accessibility_and_overlay_permissions_first">请先开启无障碍服务和悬浮窗权限</string>
@@ -13,8 +13,6 @@
     <string name="ui_could_not_show_the_floating_window">无法显示浮窗</string>
     <string name="ui_the_file_must_be_smaller_than_1_mb">文件须小于 1 MB</string>
     <string name="ui_could_not_open_the_file">无法打开文件</string>
-    <string name="ui_local_presets_are_invalid_and_cannot_be_overwritten">本机常用配置读取异常，无法覆盖</string>
-    <string name="ui_local_scripts_are_invalid_and_cannot_be_overwritten">本地脚本读取异常，无法覆盖</string>
     <string name="ui_imported_positions_modes_and_scripts">已导入常用配置：%1$d 个位置、%2$d 个模式、%3$d 个脚本</string>
     <string name="ui_invalid_file_format">文件格式不正确</string>
     <string name="ui_could_not_write_the_file">无法写入文件</string>
@@ -75,6 +73,10 @@
     <string name="ui_keepalive_notification_text">无障碍服务已开启，点按返回点控</string>
     <string name="ui_about_open_link_failed">无法打开链接，请检查是否安装了浏览器</string>
     <string name="ui_positions_click_modes_and_scripts_are_saved_on_this_device_import_or_export">常用位置、点击模式和脚本动作都保存在本机。可用 JSON 文件导入或导出。</string>
+    <string name="ui_import_configuration">导入配置？</string>
+    <string name="ui_import_replaces_local_data">导入会覆盖本机全部预设和脚本，且无法撤销。建议先导出备份；本地文件损坏时也可用它恢复。</string>
+    <string name="ui_x_percent">X（%）</string>
+    <string name="ui_y_percent">Y（%）</string>
     <string name="ui_import">导入</string>
     <string name="ui_export">导出</string>
     <string name="ui_close">关闭</string>

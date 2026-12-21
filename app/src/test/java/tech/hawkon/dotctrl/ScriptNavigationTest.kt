@@ -105,6 +105,24 @@ class ScriptNavigationTest {
         }
     }
 
+    @Test fun importingConfigurationRequiresOverwriteConfirmation() {
+        launch()
+        try {
+            compose.onNodeWithText("设置").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("存储").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("导入").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("导入配置？").assertIsDisplayed()
+            compose.onNodeWithText("取消").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("导入配置？").assertDoesNotExist()
+        } finally {
+            cleanup()
+        }
+    }
+
     @Test fun unsavedScriptEditsSurviveActivityRecreation() {
         launch()
         try {

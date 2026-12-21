@@ -3,9 +3,9 @@
     <string name="accessibility_service_name">DotCtrl Auto Click Service</string>
     <string name="accessibility_service_description">Dispatches taps, long presses, and swipes at screen coordinates you configure, and reads the package name of the focused window to avoid system or security screens. It does not read screen text, view content, or passwords, or record activity in other apps.</string>
     <string name="ui_could_not_load_presets_your_data_has_been_preserved">Could not load presets. Your data has been preserved.</string>
-    <string name="ui_could_not_read_the_script_file_the_original_file_has_been_preserved">Could not read the script file. The original file has been preserved: %1$s</string>
+    <string name="ui_could_not_read_the_script_file_the_original_file_has_been_preserved">Could not read the script file. The original file has been preserved: %1$s. You can recover by importing a backup under Settings → Storage.</string>
     <string name="ui_could_not_save">Could not save</string>
-    <string name="ui_repair_the_local_script_file_before_saving">Repair the local script file before saving</string>
+    <string name="ui_repair_the_local_script_file_before_saving">Repair the local script file or import a backup before saving</string>
     <string name="ui_the_service_is_not_connected_try_again_shortly">The service is not connected. Try again shortly.</string>
     <string name="ui_could_not_open_the_position_picker">Could not open the position picker</string>
     <string name="ui_enable_accessibility_and_overlay_permissions_first">Enable accessibility and overlay permissions first</string>
@@ -13,8 +13,6 @@
     <string name="ui_could_not_show_the_floating_window">Could not show the floating window</string>
     <string name="ui_the_file_must_be_smaller_than_1_mb">The file must be smaller than 1 MB</string>
     <string name="ui_could_not_open_the_file">Could not open the file</string>
-    <string name="ui_local_presets_are_invalid_and_cannot_be_overwritten">Local presets are invalid and cannot be overwritten</string>
-    <string name="ui_local_scripts_are_invalid_and_cannot_be_overwritten">Local scripts are invalid and cannot be overwritten</string>
     <string name="ui_imported_positions_modes_and_scripts">Imported %1$d positions, %2$d modes, and %3$d scripts</string>
     <string name="ui_invalid_file_format">Invalid file format</string>
     <string name="ui_could_not_write_the_file">Could not write the file</string>
@@ -75,6 +73,10 @@
     <string name="ui_keepalive_notification_text">Accessibility service is on. Tap to return to DotCtrl.</string>
     <string name="ui_about_open_link_failed">Could not open the link. Check that a browser is installed.</string>
     <string name="ui_positions_click_modes_and_scripts_are_saved_on_this_device_import_or_export">Positions, click modes, and scripts are saved on this device. Import or export them as JSON files.</string>
+    <string name="ui_import_configuration">Import configuration?</string>
+    <string name="ui_import_replaces_local_data">Importing replaces all local presets and scripts and cannot be undone. Export a backup first. This can also recover damaged local files.</string>
+    <string name="ui_x_percent">X (%)</string>
+    <string name="ui_y_percent">Y (%)</string>
     <string name="ui_import">Import</string>
     <string name="ui_export">Export</string>
     <string name="ui_close">Close</string>

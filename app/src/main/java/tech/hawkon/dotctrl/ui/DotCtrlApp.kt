@@ -107,7 +107,6 @@ fun DotCtrlApp(
     var quickSetup by rememberSaveable { mutableStateOf(false) }
     var pendingPermission by rememberSaveable { mutableStateOf<String?>(null) }
     var returnedFromSettings by rememberSaveable { mutableStateOf(false) }
-    var configExportText by remember { mutableStateOf("") }
     var deleteId by remember { mutableStateOf<String?>(null) }
     var page by rememberSaveable { mutableIntStateOf(0) }
     var scriptsPage by rememberSaveable { mutableStateOf(false) }
@@ -295,17 +294,30 @@ fun DotCtrlApp(
                     } ?: error(context.getString(R.string.ui_could_not_open_the_file))
                     ConfigCodec.decode(bytes.toString(Charsets.UTF_8))
                 }
-                check(presetFailure == null) { context.getString(R.string.ui_local_presets_are_invalid_and_cannot_be_overwritten) }
-                check(loadFailure == null) { context.getString(R.string.ui_local_scripts_are_invalid_and_cannot_be_overwritten) }
                 val scriptsWithBuiltIn = ensureBuiltInScripts(imported.scripts, context.screenArea().orientation)
+                // Validate the complete final export (presets + scripts with built-ins) and its
+                // serialized size before touching either local store; export must stay possible.
+                ConfigCodec.encode(imported.presets, scriptsWithBuiltIn)
+                val previousScripts = scripts
+                val hadLoadFailure = loadFailure != null
                 withContext(Dispatchers.IO) {
-                    presetStore.write(imported.presets)
-                    repository.save(scriptsWithBuiltIn)
+                    var scriptsWritten = false
+                    try {
+                        repository.save(scriptsWithBuiltIn)
+                        scriptsWritten = true
+                        presetStore.write(imported.presets)
+                    } catch (failure: Exception) {
+                        if (scriptsWritten && !hadLoadFailure) runCatching { repository.save(previousScripts) }
+                        throw failure
+                    }
                 }
                 presets = imported.presets
                 scripts = scriptsWithBuiltIn
                 editingId = null
-                selectedScriptId = scriptsWithBuiltIn.firstOrNull()?.id
+                editingDraftJson = null
+                loadFailure = null
+                presetFailure = null
+                selectedScriptId = scriptsWithBuiltIn.firstOrNull { it.builtIn }?.id ?: scriptsWithBuiltIn.firstOrNull()?.id
                 message(context.getString(R.string.ui_imported_positions_modes_and_scripts, imported.presets.positions.size, imported.presets.modes.size, scriptsWithBuiltIn.size))
             }.onFailure { message(context.errorText(it.message) ?: context.getString(R.string.ui_invalid_file_format)) }
         }
@@ -313,8 +325,9 @@ fun DotCtrlApp(
     val configExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             runCatching {
+                val export = ConfigCodec.encode(presets, scripts)
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(configExportText) }
+                    context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(export) }
                         ?: error(context.getString(R.string.ui_could_not_write_the_file))
                 }
                 message(context.getString(R.string.ui_presets_exported))
@@ -547,6 +560,7 @@ fun DotCtrlApp(
                         current = single,
                         editingId = editingId,
                         enabled = !status.active && presetFailure == null,
+                        allowImport = !status.active,
                         onPresetsChange = ::savePresets,
                         onPickPosition = ::pickPresetPosition,
                         scripts = scripts,
@@ -583,7 +597,7 @@ fun DotCtrlApp(
                         onImportConfig = { configImporter.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                         onExportConfig = {
                             runCatching {
-                                configExportText = ConfigCodec.encode(presets, scripts)
+                                ConfigCodec.encode(presets, scripts)
                                 configExporter.launch("dotctrl-config.json")
                             }.onFailure { message(context.errorText(it.message) ?: context.getString(R.string.ui_correct_the_presets_first)) }
                         },
@@ -709,7 +723,7 @@ private fun SettingsPage(updates: UpdateViewModel, scriptPage: Boolean, onScript
     onAboutClick: () -> Unit, themeMode: ThemeMode, onThemeModeChange: (ThemeMode) -> Unit,
     language: AppLanguage, onLanguageChange: (AppLanguage) -> Unit,
     overlayTransparency: Float, onOverlayTransparencyChange: (Float) -> Unit,
-    presets: PresetLibrary, current: ClickSettings, enabled: Boolean, onPresetsChange: (PresetLibrary) -> Boolean,
+    presets: PresetLibrary, current: ClickSettings, enabled: Boolean, allowImport: Boolean, onPresetsChange: (PresetLibrary) -> Boolean,
     onPickPosition: (String, ScreenPoint?) -> Boolean,
     editingId: String?,
     scripts: List<ClickScript>, loadFailure: String?,
@@ -718,6 +732,7 @@ private fun SettingsPage(updates: UpdateViewModel, scriptPage: Boolean, onScript
     onSaveScript: (ClickScript) -> Unit, onCloseScript: (ClickScript) -> Unit,
     onImportConfig: () -> Unit, onExportConfig: () -> Unit) {
     var storageDialog by rememberSaveable { mutableStateOf(false) }
+    var importConfirmation by rememberSaveable { mutableStateOf(false) }
     var appearanceDialog by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -765,14 +780,30 @@ private fun SettingsPage(updates: UpdateViewModel, scriptPage: Boolean, onScript
         AlertDialog(
             onDismissRequest = { storageDialog = false },
             title = { Text(context.getString(R.string.ui_on_this_device)) },
-            text = { Text(context.getString(R.string.ui_positions_click_modes_and_scripts_are_saved_on_this_device_import_or_export)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(context.getString(R.string.ui_positions_click_modes_and_scripts_are_saved_on_this_device_import_or_export))
+                    loadFailure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(enabled = enabled, onClick = { storageDialog = false; onImportConfig() }) { Text(context.getString(R.string.ui_import)) }
-                    Button(enabled = enabled, onClick = { storageDialog = false; onExportConfig() }) { Text(context.getString(R.string.ui_export)) }
+                    // Import may recover a damaged local file, so it stays available while
+                    // preset/script editing is blocked; export must not silently omit scripts.
+                    TextButton(enabled = allowImport, onClick = { storageDialog = false; importConfirmation = true }) { Text(context.getString(R.string.ui_import)) }
+                    Button(enabled = enabled && loadFailure == null, onClick = { storageDialog = false; onExportConfig() }) { Text(context.getString(R.string.ui_export)) }
                 }
             },
             dismissButton = { TextButton(onClick = { storageDialog = false }) { Text(context.getString(R.string.ui_close)) } },
+        )
+    }
+    if (importConfirmation) {
+        AlertDialog(
+            onDismissRequest = { importConfirmation = false },
+            title = { Text(context.getString(R.string.ui_import_configuration)) },
+            text = { Text(context.getString(R.string.ui_import_replaces_local_data)) },
+            confirmButton = { Button(onClick = { importConfirmation = false; onImportConfig() }) { Text(context.getString(R.string.ui_import)) } },
+            dismissButton = { TextButton(onClick = { importConfirmation = false }) { Text(context.getString(R.string.ui_cancel)) } },
         )
     }
     if (appearanceDialog) {

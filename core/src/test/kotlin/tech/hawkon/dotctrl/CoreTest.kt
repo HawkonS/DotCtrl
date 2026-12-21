@@ -27,6 +27,32 @@ class CoreTest {
         }
     }
 
+    @Test fun codecsRejectPayloadsOverTheirOwnByteLimit() {
+        val steps = (1..100).map { index ->
+            ScriptStep(id = "step-%03d".format(index), delayMs = 1_000, durationMs = 100)
+        }
+        val scripts = (1..60).map { index ->
+            ClickScript(id = "script-%03d".format(index), name = "Script $index", steps = steps)
+        }
+        assertThrows(IllegalArgumentException::class.java) { ScriptCodec.encode(scripts) }
+        assertThrows(IllegalArgumentException::class.java) { ConfigCodec.encode(PresetLibrary(), scripts) }
+    }
+
+    @Test fun importingFiveHundredScriptsCannotPassTheLimitAfterAddingBuiltIns() {
+        val userScripts = (1..500).map { index ->
+            ClickScript(id = "user-$index", name = "User $index", steps = listOf(ScriptStep(id = "step-$index")))
+        }
+        val withBuiltIn = ensureBuiltInScripts(userScripts, 1)
+        assertEquals(501, withBuiltIn.size)
+        assertThrows(IllegalArgumentException::class.java) { ScriptCodec.encode(withBuiltIn) }
+    }
+
+    @Test fun configCodecRejectsDuplicateScriptIdsWhenEncoding() {
+        val script = ClickScript(id = "duplicate", steps = listOf(ScriptStep()))
+        assertThrows(IllegalArgumentException::class.java) { ScriptCodec.encode(listOf(script, script)) }
+        assertThrows(IllegalArgumentException::class.java) { ConfigCodec.encode(PresetLibrary(), listOf(script, script)) }
+    }
+
     @Test fun clickIntervalAllowsFiveMillisecondsAndRejectsLowerValues() {
         ClickSettings(intervalMs = 5).validate()
         assertThrows(IllegalArgumentException::class.java) {

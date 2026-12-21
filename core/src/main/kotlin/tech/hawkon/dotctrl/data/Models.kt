@@ -119,23 +119,30 @@ object AppJson {
     val format = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
 }
 
+private fun validateScriptList(scripts: List<ClickScript>) {
+    require(scripts.size <= 500) { "最多保存 500 个脚本" }
+    require(scripts.map { it.id }.distinct().size == scripts.size) { "脚本标识重复" }
+    scripts.forEach { it.validate() }
+}
+
+private fun requireWithinSizeLimit(json: String, limit: Int) {
+    require(json.toByteArray(Charsets.UTF_8).size <= limit) { "文件须小于 1 MB" }
+}
+
 object ScriptCodec {
     const val MAX_BYTES = 1_048_576
     fun encode(scripts: List<ClickScript>): String {
-        validate(scripts)
-        return AppJson.format.encodeToString(ScriptFile(scripts = scripts))
+        validateScriptList(scripts)
+        return AppJson.format.encodeToString(ScriptFile(scripts = scripts)).also {
+            requireWithinSizeLimit(it, MAX_BYTES)
+        }
     }
     fun decode(json: String): List<ClickScript> {
-        require(json.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "文件须小于 1 MB" }
+        requireWithinSizeLimit(json, MAX_BYTES)
         val document = AppJson.format.decodeFromString<ScriptFile>(json)
         require(document.formatVersion == 1) { "不支持的脚本文件版本：${document.formatVersion}" }
-        validate(document.scripts)
+        validateScriptList(document.scripts)
         return document.scripts
-    }
-    private fun validate(scripts: List<ClickScript>) {
-        require(scripts.size <= 500) { "最多保存 500 个脚本" }
-        require(scripts.map { it.id }.distinct().size == scripts.size) { "脚本标识重复" }
-        scripts.forEach { it.validate() }
     }
 }
 
@@ -144,19 +151,18 @@ object ConfigCodec {
 
     fun encode(presets: PresetLibrary, scripts: List<ClickScript>): String {
         presets.validate()
-        scripts.forEach { it.validate() }
-        require(scripts.size <= 500) { "最多保存 500 个脚本" }
-        return AppJson.format.encodeToString(ConfigFile(presets = presets, scripts = scripts))
+        validateScriptList(scripts)
+        return AppJson.format.encodeToString(ConfigFile(presets = presets, scripts = scripts)).also {
+            requireWithinSizeLimit(it, MAX_BYTES)
+        }
     }
 
     fun decode(json: String): ConfigFile {
-        require(json.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "文件须小于 1 MB" }
+        requireWithinSizeLimit(json, MAX_BYTES)
         val document = AppJson.format.decodeFromString<ConfigFile>(json)
         require(document.formatVersion == 1) { "不支持的配置文件版本：${document.formatVersion}" }
         document.presets.validate()
-        require(document.scripts.size <= 500) { "最多保存 500 个脚本" }
-        require(document.scripts.map { it.id }.distinct().size == document.scripts.size) { "脚本标识重复" }
-        document.scripts.forEach { it.validate() }
+        validateScriptList(document.scripts)
         return document
     }
 }
