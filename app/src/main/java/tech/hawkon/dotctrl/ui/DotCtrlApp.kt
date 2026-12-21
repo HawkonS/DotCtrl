@@ -1134,8 +1134,8 @@ private fun ScriptEditor(script: ClickScript, onChange: (ClickScript) -> Unit,
                     update(step.copy(gestureType = it, durationMs = if (it == GestureType.TAP) 80 else 600))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CoordinateField("X（%）", step.x, enabled, Modifier.weight(1f)) { update(step.copy(x = it)) }
-                    CoordinateField("Y（%）", step.y, enabled, Modifier.weight(1f)) { update(step.copy(y = it)) }
+                    CoordinateField(context.getString(R.string.ui_x_percent), step.x, enabled, Modifier.weight(1f)) { update(step.copy(x = it)) }
+                    CoordinateField(context.getString(R.string.ui_y_percent), step.y, enabled, Modifier.weight(1f)) { update(step.copy(y = it)) }
                 }
                 if (step.gestureType == GestureType.SWIPE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CoordinateField(context.getString(R.string.ui_end_x), step.endX, enabled, Modifier.weight(1f)) { update(step.copy(endX = it)) }
