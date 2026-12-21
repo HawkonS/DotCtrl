@@ -1,5 +1,7 @@
 package tech.hawkon.dotctrl.updates
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
@@ -7,6 +9,9 @@ import java.io.ByteArrayInputStream
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.security.cert.Certificate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.HttpsURLConnection
 
 class ReleaseTest {
@@ -56,6 +61,18 @@ class ReleaseTest {
         catch (failure: UpdateException) { assertEquals(UpdateError.TIMEOUT, failure.error) }
     }
 
+    @Test fun overallTimeoutDisconnectsARequestThatIsStillBlocked() = runBlocking(Dispatchers.Default) {
+        val connection = BlockingConnection()
+        val failure = try {
+            GitHubReleaseSource(requestTimeoutMs = 100L) { connection }.latest()
+            null
+        } catch (error: UpdateException) {
+            error
+        }
+        assertEquals(UpdateError.TIMEOUT, failure?.error)
+        assertTrue(connection.disconnectedBeforeRelease.get())
+    }
+
     @Test fun packageVersionAndSigningCertificateMustMatchBeforeInstallation() {
         val installed = PackageIdentity("tech.hawkon.dotctrl", "1.0.7", 8, setOf("release"))
         val valid = installed.copy(version = "1.0.8", code = 9)
@@ -78,6 +95,35 @@ class ReleaseTest {
         override fun getResponseCode() = status
         override fun getInputStream() = if (timeout) throw SocketTimeoutException() else ByteArrayInputStream(releaseBody().toByteArray())
         override fun disconnect() { disconnected = true }
+        override fun usingProxy() = false
+        override fun connect() = Unit
+        override fun getCipherSuite() = "TLS"
+        override fun getLocalCertificates(): Array<Certificate>? = null
+        override fun getServerCertificates(): Array<Certificate> = emptyArray()
+    }
+
+    private class BlockingConnection : HttpsURLConnection(URL(RELEASE_API)) {
+        private val started = CountDownLatch(1)
+        private val release = CountDownLatch(1)
+        private val disconnected = AtomicBoolean(false)
+        val disconnectedBeforeRelease = AtomicBoolean(false)
+
+        override fun getResponseCode(): Int {
+            started.countDown()
+            try {
+                release.await(5, TimeUnit.SECONDS)
+            } catch (_: InterruptedException) {
+                // Cancellation also interrupts the worker; what matters is that disconnect()
+                // was requested before the blocking read returned.
+            }
+            disconnectedBeforeRelease.set(disconnected.get())
+            return 200
+        }
+        override fun getInputStream() = ByteArrayInputStream(releaseBody().toByteArray())
+        override fun disconnect() {
+            disconnected.set(true)
+            release.countDown()
+        }
         override fun usingProxy() = false
         override fun connect() = Unit
         override fun getCipherSuite() = "TLS"

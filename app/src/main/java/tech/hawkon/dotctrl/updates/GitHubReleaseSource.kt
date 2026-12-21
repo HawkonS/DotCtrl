@@ -1,6 +1,11 @@
 package tech.hawkon.dotctrl.updates
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -8,13 +13,57 @@ import tech.hawkon.dotctrl.BuildConfig
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.URL
+import java.util.concurrent.Executors
 import javax.net.ssl.HttpsURLConnection
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 internal class GitHubReleaseSource(
+    private val requestTimeoutMs: Long = 25_000L,
     private val connect: () -> HttpsURLConnection = { URL(RELEASE_API).openConnection() as HttpsURLConnection },
 ) : ReleaseSource {
     override suspend fun latest(): ReleaseInfo? {
         val connection = connect()
+        // Keep the wall-clock timeout on a real dispatcher even when the caller uses a test
+        // dispatcher with virtual time.
+        return withContext(Dispatchers.IO) {
+            try {
+                withTimeout(requestTimeoutMs) {
+                    // Run the blocking request on another thread so timeout/cancellation can
+                    // reach this coroutine and immediately disconnect the socket instead of
+                    // waiting for the blocking read to return on its own.
+                    suspendCancellableCoroutine { continuation ->
+                        val future = requestExecutor.submit {
+                            try {
+                                val result = readRelease(connection)
+                                if (continuation.isActive) continuation.resume(result)
+                            } catch (failure: Throwable) {
+                                if (continuation.isActive) continuation.resumeWithException(failure)
+                            }
+                        }
+                        continuation.invokeOnCancellation {
+                            runCatching { connection.disconnect() }
+                            future.cancel(true)
+                        }
+                    }
+                }
+            } catch (timeout: TimeoutCancellationException) {
+                throw UpdateException(UpdateError.TIMEOUT)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+
+    private companion object {
+        val requestExecutor = Executors.newCachedThreadPool { runnable ->
+            Thread(runnable, "dotctrl-release-request").apply { isDaemon = true }
+        }
+    }
+
+    private fun readRelease(connection: HttpsURLConnection): ReleaseInfo? {
         try {
             connection.connectTimeout = 10_000
             connection.readTimeout = 15_000
@@ -45,8 +94,6 @@ internal class GitHubReleaseSource(
             throw UpdateException(UpdateError.TIMEOUT)
         } catch (failure: IOException) {
             throw UpdateException(UpdateError.NETWORK)
-        } finally {
-            connection.disconnect()
         }
     }
 }
