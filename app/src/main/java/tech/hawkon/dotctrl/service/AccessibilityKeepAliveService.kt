@@ -9,7 +9,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import tech.hawkon.dotctrl.MainActivity
@@ -26,10 +29,16 @@ class AccessibilityKeepAliveService : Service() {
         super.onCreate()
         val displayContext = DisplayPreferences(this).language.localizedContext(this)
         val manager = getSystemService(NotificationManager::class.java)
-        // The accessibility keep-alive notification is opt-in: the channel starts off. The
-        // foreground service still runs when the channel is hidden (it remains visible in the
-        // system's FGS Task Manager), and users can enable notifications from system settings.
+        // POST_NOTIFICATIONS is intentionally not declared: Android 13+ keeps the foreground
+        // notification hidden without prompting. On Android 12 and lower the notification
+        // service may temporarily promote an FGS channel from NONE to LOW when it is posted;
+        // onStartCommand restores the requested hidden importance afterwards.
         manager.deleteNotificationChannel(LEGACY_CHANNEL_ID)
+        createSilentChannel(displayContext)
+    }
+
+    private fun createSilentChannel(displayContext: Context) {
+        val manager = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             CHANNEL_ID,
             displayContext.getString(R.string.ui_keepalive_channel_name),
@@ -49,10 +58,21 @@ class AccessibilityKeepAliveService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            Log.w(TAG, "Could not start the accessibility keep-alive foreground service", failure)
             stopSelf()
             return START_NOT_STICKY
         }
+        running = true
+        // NotificationManagerService can auto-raise a foreground-service channel from NONE to
+        // LOW even when the app lacks notification permission. Re-apply our requested hidden
+        // importance; if the user explicitly changed the channel, Android ignores this update.
+        createSilentChannel(DisplayPreferences(this).language.localizedContext(this))
+        // The FGS notification is enqueued asynchronously by ActivityManagerService. Re-apply
+        // once after that hand-off so the channel cannot remain auto-promoted to LOW.
+        Handler(Looper.getMainLooper()).postDelayed({
+            createSilentChannel(DisplayPreferences(this).language.localizedContext(this))
+        }, 300L)
         if (!isAccessibilityServiceEnabled(this)) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -62,6 +82,11 @@ class AccessibilityKeepAliveService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        running = false
+        super.onDestroy()
+    }
 
     private fun buildNotification(): Notification {
         val displayContext = DisplayPreferences(this).language.localizedContext(this)
@@ -88,18 +113,30 @@ class AccessibilityKeepAliveService : Service() {
     }
 
     companion object {
+        private const val TAG = "DotCtrl"
         private const val CHANNEL_ID = "dotctrl_accessibility_silent"
         private const val LEGACY_CHANNEL_ID = "dotctrl_accessibility"
         private const val NOTIFICATION_ID = 1001
 
-        fun ensureRunning(context: Context) {
-            if (!isAccessibilityServiceEnabled(context)) return
-            runCatching {
+        @Volatile
+        private var running = false
+
+        fun ensureRunning(context: Context): Boolean {
+            if (!isAccessibilityServiceEnabled(context)) return false
+            if (running) return true
+            return runCatching {
                 ContextCompat.startForegroundService(context, Intent(context, AccessibilityKeepAliveService::class.java))
-            }
+                true
+            }.onFailure {
+                // Android 15 may reject a background FGS start from onServiceConnected. The app
+                // retries when it returns to the foreground or shows the overlay; keep a log
+                // instead of silently hiding the platform refusal.
+                Log.w(TAG, "Could not request accessibility keep-alive service", it)
+            }.getOrDefault(false)
         }
 
         fun stop(context: Context) {
+            running = false
             context.stopService(Intent(context, AccessibilityKeepAliveService::class.java))
         }
     }
