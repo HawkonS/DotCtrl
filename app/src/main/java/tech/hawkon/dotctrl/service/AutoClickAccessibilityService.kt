@@ -191,6 +191,9 @@ class AutoClickAccessibilityService : AccessibilityService() {
         if (!Settings.canDrawOverlays(this)) return context.getString(R.string.ui_overlay_permission_revoked_stopped)
         if (!getSystemService(PowerManager::class.java).isInteractive ||
             getSystemService(KeyguardManager::class.java).isKeyguardLocked) return context.getString(R.string.ui_screen_locked_or_off_stopped)
+        // Do not rely only on WINDOW_STATE_CHANGED: a delayed or dropped event must not let
+        // clicks continue on a settings/permission screen. Read the focused package again.
+        refreshForegroundRestriction(stopIfRestricted = false)
         if (restrictedPackage != null) return context.getString(R.string.ui_system_or_security_screen_open_return_to_the_target_app)
         if (initialArea != null && RuntimeState.status.value.active && screenArea() != initialArea)
             return context.getString(R.string.ui_screen_area_changed_check_the_coordinates_again)
@@ -351,7 +354,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
      * from SystemUI (for example a status bar becoming visible again after the target app has
      * already regained focus).
      */
-    private fun refreshForegroundRestriction(event: AccessibilityEvent? = null) {
+    private fun refreshForegroundRestriction(event: AccessibilityEvent? = null, stopIfRestricted: Boolean = true) {
         val focusedPackage = windows.orEmpty().firstNotNullOfOrNull { window ->
             if (window.isFocused) window.root?.packageName?.toString() else null
         }
@@ -361,7 +364,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
             ?.packageName?.toString()
         val packageName = focusedPackage ?: eventPackage ?: return
         restrictedPackage = packageName.takeIf { it in restrictedPackages }
-        if (restrictedPackage != null && RuntimeState.status.value.active) {
+        if (restrictedPackage != null && RuntimeState.status.value.active && stopIfRestricted) {
             stop(context.getString(R.string.ui_system_or_security_screen_opened_stopped))
         }
     }

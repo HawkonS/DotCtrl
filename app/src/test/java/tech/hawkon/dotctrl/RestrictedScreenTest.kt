@@ -194,6 +194,20 @@ class RestrictedScreenTest {
         assertEquals(1, accessibility.gesturesDispatched.size)
     }
 
+    @Test fun pollDetectsRestrictedWindowWhenAccessibilityEventIsDropped() {
+        setFocusedWindow(TARGET)
+        run.performClick()
+        advance(3_000)
+        assertEquals(RunPhase.RUNNING, RuntimeState.status.value.phase)
+
+        setFocusedWindow(SETTINGS)
+        ShadowLooper.idleMainLooper()
+        advance(250)
+
+        assertEquals(RunPhase.STOPPED, RuntimeState.status.value.phase)
+        assertEquals("当前为系统或安全界面，请返回目标应用", RuntimeState.status.value.message)
+    }
+
     @Test fun focusedPermissionControllerBlocksStart() {
         setFocusedWindow("com.google.android.permissioncontroller")
         run.performClick()
