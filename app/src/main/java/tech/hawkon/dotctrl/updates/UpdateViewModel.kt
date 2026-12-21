@@ -48,22 +48,48 @@ class UpdateViewModel internal constructor(
     fun open() {
         mutable.update { it.copy(dialogVisible = true) }
         if (state.value.phase in setOf(UpdatePhase.IDLE, UpdatePhase.CURRENT) ||
-            (state.value.phase == UpdatePhase.ERROR && state.value.release == null)) check()
+            (state.value.phase == UpdatePhase.ERROR && state.value.release == null) ||
+            (state.value.phase == UpdatePhase.READY && task != null)) check()
     }
 
     fun dismiss() { mutable.update { it.copy(dialogVisible = false) } }
 
     fun check() {
-        if (checking?.isActive == true || task != null) return
-        mutable.update { UpdateState(phase = UpdatePhase.CHECKING, dialogVisible = it.dialogVisible) }
+        if (checking?.isActive == true) return
+        val retained = task.takeIf { state.value.phase == UpdatePhase.READY }
+        if (task != null && retained == null) return
+        mutable.value = UpdateState(phase = UpdatePhase.CHECKING, dialogVisible = state.value.dialogVisible,
+            release = retained?.release)
         checking = viewModelScope.launch {
             try {
                 val release = withContext(io) { source.latest() }
-                val newer = release != null && requireNotNull(Version.parse(release.version)) > requireNotNull(Version.parse(currentVersion))
-                mutable.update { it.copy(phase = if (newer) UpdatePhase.AVAILABLE else UpdatePhase.CURRENT,
-                    release = release.takeIf { newer }, noRelease = release == null) }
+                val latestVersion = release?.let {
+                    Version.parse(it.version) ?: throw UpdateException(UpdateError.INVALID_RELEASE)
+                }
+                if (retained != null) {
+                    val newerThanReady = latestVersion != null && latestVersion > requireNotNull(Version.parse(retained.release.version))
+                    if (newerThanReady) {
+                        runCatching { downloads.discard(retained) }
+                        task = null
+                        mutable.update { it.copy(phase = UpdatePhase.AVAILABLE, release = release,
+                            noRelease = false, error = null) }
+                    } else {
+                        mutable.update { it.copy(phase = UpdatePhase.READY, release = retained.release,
+                            noRelease = release == null, error = null) }
+                    }
+                } else {
+                    val newer = latestVersion != null && latestVersion > requireNotNull(Version.parse(currentVersion))
+                    mutable.update { it.copy(phase = if (newer) UpdatePhase.AVAILABLE else UpdatePhase.CURRENT,
+                        release = release.takeIf { newer }, noRelease = release == null) }
+                }
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (failure: Exception) { fail(failure, UpdateError.NETWORK) }
+            catch (failure: Exception) {
+                if (retained != null) {
+                    mutable.update { it.copy(phase = UpdatePhase.READY, release = retained.release,
+                        error = (failure as? UpdateException)?.error ?: UpdateError.NETWORK,
+                        installRequested = false) }
+                } else fail(failure, UpdateError.NETWORK)
+            }
         }
     }
 

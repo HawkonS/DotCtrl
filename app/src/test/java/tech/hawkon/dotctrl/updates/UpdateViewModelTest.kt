@@ -150,6 +150,52 @@ class UpdateViewModelTest {
         assertTrue(model.state.value.installRequested)
     }
 
+    @Test fun malformedReleaseVersionIsReportedAsInvalidRelease() = runTest(dispatcher) {
+        remote = release.copy(version = "not-a-version")
+        val model = model()
+        model.open(); runCurrent()
+        assertEquals(UpdatePhase.ERROR, model.state.value.phase)
+        assertEquals(UpdateError.INVALID_RELEASE, model.state.value.error)
+        assertEquals(1, sourceCalls)
+    }
+
+    @Test fun readyUpdateRechecksOnOpenAndReplacesWithNewerRelease() = runTest(dispatcher) {
+        val model = model()
+        model.setForeground(true)
+        model.open(); runCurrent(); model.download(); runCurrent()
+        downloads.snapshot = DownloadSnapshot(complete = true)
+        advanceTimeBy(500); runCurrent()
+        assertEquals(UpdatePhase.READY, model.state.value.phase)
+        assertNotNull(downloads.saved)
+
+        val newer = release.copy(version = "1.0.9", pageUrl = "$RELEASES_URL/tag/v1.0.9",
+            apk = ReleaseApk("$RELEASES_URL/download/v1.0.9/app-release.apk", 200))
+        remote = newer
+        model.open()
+        assertEquals(UpdatePhase.CHECKING, model.state.value.phase)
+        runCurrent()
+        assertEquals(UpdatePhase.AVAILABLE, model.state.value.phase)
+        assertEquals("1.0.9", model.state.value.release?.version)
+        assertEquals(1, downloads.discards)
+        assertNull(downloads.saved)
+        assertEquals(2, sourceCalls)
+    }
+
+    @Test fun failedRecheckKeepsTheReadyDownloadAvailable() = runTest(dispatcher) {
+        val model = model()
+        model.setForeground(true)
+        model.open(); runCurrent(); model.download(); runCurrent()
+        downloads.snapshot = DownloadSnapshot(complete = true)
+        advanceTimeBy(500); runCurrent()
+        sourceFailure = UpdateError.NETWORK
+        model.open(); runCurrent()
+        assertEquals(UpdatePhase.READY, model.state.value.phase)
+        assertEquals("1.0.8", model.state.value.release?.version)
+        assertEquals(UpdateError.NETWORK, model.state.value.error)
+        assertNotNull(downloads.saved)
+        assertEquals(0, downloads.discards)
+    }
+
     @Test fun restoredTaskForAlreadyInstalledVersionIsCleanedUp() = runTest(dispatcher) {
         downloads.saved = DownloadTask(1, release.copy(version = "1.0.7"))
         assertEquals(UpdatePhase.IDLE, model().state.value.phase)
