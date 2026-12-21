@@ -68,6 +68,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
         ContextCompat.registerReceiver(this, screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF),
             ContextCompat.RECEIVER_NOT_EXPORTED)
         RuntimeState.update { RuntimeStatus(connected = true, message = context.getString(R.string.ui_service_ready)) }
+        AccessibilityKeepAliveService.ensureRunning(this)
         scope.launch {
             while (isActive) {
                 if (RuntimeState.status.value.active) {
@@ -384,6 +385,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
         scope.cancel()
         instance = null
         RuntimeState.update { it.copy(connected = false) }
+        if (!isAccessibilityServiceEnabled(this)) AccessibilityKeepAliveService.stop(this)
         super.onDestroy()
     }
 

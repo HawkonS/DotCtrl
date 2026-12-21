@@ -3,8 +3,10 @@ package tech.hawkon.dotctrl.ui
 import tech.hawkon.dotctrl.R
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -69,6 +71,7 @@ import java.util.UUID
 
 private const val ABOUT_INFO_AGREEMENT = "agreement"
 private const val ABOUT_INFO_USAGE_GUIDE = "usage_guide"
+private const val ACTION_ACCESSIBILITY_DETAILS_SETTINGS = "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,6 +140,8 @@ fun DotCtrlApp(
             .onFailure { loadFailure = context.getString(R.string.ui_could_not_read_the_script_file_the_original_file_has_been_preserved, context.errorText(it.message)) }
         overlayAllowed = AndroidSettings.canDrawOverlays(context)
         accessibilityAllowed = isAccessibilityServiceEnabled(context)
+        if (accessibilityAllowed) AccessibilityKeepAliveService.ensureRunning(context)
+        else AccessibilityKeepAliveService.stop(context)
     }
     fun saveSingle(updated: ClickSettings): Boolean = runCatching {
         settingsStore.write(updated)
@@ -232,14 +237,27 @@ fun DotCtrlApp(
         returnedFromSettings = true
     }
 
+    fun openAccessibilitySettings(): Boolean {
+        val component = ComponentName(context, AutoClickAccessibilityService::class.java).flattenToString()
+        val details = Intent(ACTION_ACCESSIBILITY_DETAILS_SETTINGS)
+            .putExtra(Intent.EXTRA_COMPONENT_NAME, component)
+        if (runCatching { permissionSettings.launch(details) }.isSuccess) return true
+        val list = Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+            putExtra(":settings:fragment_args_key", component)
+            putExtra(":settings:show_fragment_args", Bundle().apply {
+                putString(":settings:fragment_args_key", component)
+            })
+        }
+        return runCatching { permissionSettings.launch(list) }.isSuccess
+    }
+
     fun reconnectAccessibilityService() {
         pendingPermission = "accessibility"
         returnedFromSettings = false
-        runCatching { permissionSettings.launch(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) }
-            .onFailure {
-                pendingPermission = null
-                message(context.getString(R.string.ui_could_not_open_settings_grant_permissions_manually_in_system_settings))
-            }
+        if (!openAccessibilitySettings()) {
+            pendingPermission = null
+            message(context.getString(R.string.ui_could_not_open_settings_grant_permissions_manually_in_system_settings))
+        }
     }
 
     val configImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -563,13 +581,14 @@ fun DotCtrlApp(
                 permissionDialog = null
                 pendingPermission = type
                 returnedFromSettings = false
-                runCatching { permissionSettings.launch(if (accessibility) Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)
-                    else Intent(AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) }
-                    .onFailure {
-                        quickSetup = false
-                        pendingPermission = null
-                        message(context.getString(R.string.ui_could_not_open_settings_grant_permissions_manually_in_system_settings))
-                    }
+                val opened = if (accessibility) openAccessibilitySettings() else runCatching {
+                    permissionSettings.launch(Intent(AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+                }.isSuccess
+                if (!opened) {
+                    quickSetup = false
+                    pendingPermission = null
+                    message(context.getString(R.string.ui_could_not_open_settings_grant_permissions_manually_in_system_settings))
+                }
             }) { Text(context.getString(R.string.ui_open_system_settings)) } },
             dismissButton = { TextButton(onClick = { permissionDialog = null; quickSetup = false }) { Text(context.getString(R.string.ui_cancel)) } })
     }

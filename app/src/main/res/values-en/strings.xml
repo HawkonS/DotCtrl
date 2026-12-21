@@ -69,6 +69,10 @@
     <string name="ui_about_email_hint">Questions or suggestions? Contact us by email.</string>
     <string name="ui_about_email_address">dotctrl@mail.hawkon.tech</string>
     <string name="ui_about_email_copied">No email app found. Email address copied: %1$s</string>
+    <string name="ui_keepalive_channel_name">Accessibility service</string>
+    <string name="ui_keepalive_channel_description">Keeps the DotCtrl accessibility service running</string>
+    <string name="ui_keepalive_notification_title">DotCtrl is running</string>
+    <string name="ui_keepalive_notification_text">Accessibility service is on. Tap to return to DotCtrl.</string>
     <string name="ui_about_open_link_failed">Could not open the link. Check that a browser is installed.</string>
     <string name="ui_positions_click_modes_and_scripts_are_saved_on_this_device_import_or_export">Positions, click modes, and scripts are saved on this device. Import or export them as JSON files.</string>
     <string name="ui_import">Import</string>
