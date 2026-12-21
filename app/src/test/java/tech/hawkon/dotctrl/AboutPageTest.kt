@@ -194,7 +194,7 @@ class AboutPageTest {
             compose.onNodeWithText("准备就绪").assertDoesNotExist()
             compose.onNodeWithText("工作台").assertDoesNotExist()
             compose.onNodeWithText("设置").assertDoesNotExist()
-            compose.onNodeWithText("版本 1.2.1 · AGPL-3.0-only").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("版本 1.2.2 · AGPL-3.0-only").performScrollTo().assertIsDisplayed()
 
             compose.runOnIdle { controller.get().onBackPressedDispatcher.onBackPressed() }
             compose.waitForIdle()

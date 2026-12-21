@@ -31,6 +31,12 @@ jobs:
             echo "Release signing secrets are not configured; the signed-build job will be skipped."
           fi
 
+      - name: Require signing secrets for tag releases
+        if: startsWith(github.ref, 'refs/tags/') && steps.check.outputs.configured != 'true'
+        run: |
+          echo "::error::Release signing secrets are not configured; refusing to publish a tag without an APK."
+          exit 1
+
   release:
     name: Signed Release APK
     needs: signing-config
@@ -104,6 +110,7 @@ jobs:
           APK_PATH="$RELEASE_APK"
           echo "path=$APK_PATH" >> "$GITHUB_OUTPUT"
           echo "name=$(basename "$APK_PATH")" >> "$GITHUB_OUTPUT"
+          echo "title=点控 $VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -116,6 +123,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          name: ${{ steps.apk.outputs.title }}
           generate_release_notes: true
           prerelease: false
           files: ${{ steps.apk.outputs.path }}
