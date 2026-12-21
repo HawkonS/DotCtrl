@@ -165,10 +165,11 @@ fun DotCtrlApp(
         presets = updated
         AutoClickAccessibilityService.instance?.configurationChanged()
     }.onFailure { message(context.errorText(it.message) ?: context.getString(R.string.ui_could_not_save)) }.isSuccess
-    fun saveScripts(updated: List<ClickScript>) {
-        if (loadFailure != null) { message(context.getString(R.string.ui_repair_the_local_script_file_before_saving)); return }
-        runCatching { repository.save(updated) }.onSuccess { scripts = updated }
+    fun saveScripts(updated: List<ClickScript>): Boolean {
+        if (loadFailure != null) { message(context.getString(R.string.ui_repair_the_local_script_file_before_saving)); return false }
+        return runCatching { repository.save(updated) }.onSuccess { scripts = updated }
             .onFailure { message(context.errorText(it.message) ?: context.getString(R.string.ui_could_not_save)) }
+            .isSuccess
     }
     fun saveEditingScript(): Boolean {
         val editing = scripts.firstOrNull { it.id == editingId }
@@ -427,10 +428,14 @@ fun DotCtrlApp(
                         runLabel = if (tab == 0 && !single.positionSet) context.getString(R.string.ui_select_click_position) else context.getString(R.string.ui_open_floating_window),
                         onRun = {
                             if (tab == 0) showOverlay(null, autoPickSingle = !single.positionSet)
-                            else (selectedScriptId ?: scripts.firstOrNull()?.id)?.let { showOverlay(it) }
-                                ?: message(context.getString(R.string.ui_add_a_script_first))
+                            else {
+                                val target = selectedScriptId?.takeIf { id -> scripts.any { it.id == id } }
+                                    ?: scripts.firstOrNull { it.builtIn }?.id ?: scripts.firstOrNull()?.id
+                                target?.let { showOverlay(it) }
+                                    ?: message(context.getString(R.string.ui_add_a_script_first))
+                            }
                         },
-                        onManage = { page = 1; scriptsPage = true; aboutPage = false; aboutInfoPage = null; editingId = null },
+                        onManage = { page = 1; scriptsPage = true; aboutPage = false; aboutInfoPage = null; editingId = null; editingDraftJson = null },
                     )
                     if (visiblePage == 1 && !scriptsPage && !aboutPage) {
                         Text(
@@ -616,7 +621,13 @@ fun DotCtrlApp(
         AlertDialog(onDismissRequest = { deleteId = null }, title = { Text(context.getString(R.string.ui_delete_this_script)) },
             text = { Text(context.getString(R.string.ui_the_local_script_will_be_removed_exported_json_files_will_be_kept)) },
             confirmButton = { TextButton(onClick = {
-                saveScripts(scripts.filterNot { it.id == id }); deleteId = null
+                val remaining = scripts.filterNot { it.id == id }
+                if (saveScripts(remaining)) {
+                    if (selectedScriptId == id) {
+                        selectedScriptId = remaining.firstOrNull { it.builtIn }?.id ?: remaining.firstOrNull()?.id
+                    }
+                    deleteId = null
+                }
             }) { Text(context.getString(R.string.ui_delete)) } },
             dismissButton = { TextButton(onClick = { deleteId = null }) { Text(context.getString(R.string.ui_cancel)) } })
     }

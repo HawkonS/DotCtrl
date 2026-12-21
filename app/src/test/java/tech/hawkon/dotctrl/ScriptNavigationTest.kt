@@ -169,6 +169,40 @@ class ScriptNavigationTest {
         }
     }
 
+    @Test fun deletingSelectedUserScriptFallsBackToBuiltInForRun() {
+        launch()
+        try {
+            openScriptActions()
+            compose.onNodeWithText("新建脚本").performClick()
+            compose.waitForIdle()
+            compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("待删脚本")
+            compose.waitForIdle()
+            compose.onNodeWithText("保存并收起").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("工作台").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("坐标脚本").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("待删脚本").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("管理脚本").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("待删脚本选项").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("删除").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("删除").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("工作台").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("打开浮窗").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("服务尚未连接，请稍后重试").assertIsDisplayed()
+        } finally {
+            cleanup()
+        }
+    }
+
     @Test fun leavingScriptEditingSavesItBeforeSwitchingTabs() {
         launch()
         try {
