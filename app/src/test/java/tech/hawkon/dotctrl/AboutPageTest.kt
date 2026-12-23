@@ -145,6 +145,22 @@ class AboutPageTest {
         }
     }
 
+    @Test fun emailAddressOpensTheMailClientAgain() {
+        launch()
+        try {
+            openSettings()
+            openAbout()
+            val shadow = Shadow.extract<ShadowActivity>(controller.get())
+            compose.onNodeWithText("dotctrl@mail.hawkon.tech").assertHasClickAction().performClick()
+            compose.waitForIdle()
+            val intent = shadow.nextStartedActivity
+            assertEquals(Intent.ACTION_SENDTO, intent.action)
+            assertEquals("mailto:dotctrl@mail.hawkon.tech", intent.dataString)
+        } finally {
+            cleanup()
+        }
+    }
+
     @Test fun emailButtonCopiesTheAddressWhenNoMailAppIsAvailable() {
         launch()
         try {

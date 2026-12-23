@@ -115,6 +115,10 @@ internal fun AboutPage(
             Spacer(Modifier.height(2.dp))
             Text(
                 context.getString(R.string.ui_about_email_address),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button, onClick = onEmailContact)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.primary,
