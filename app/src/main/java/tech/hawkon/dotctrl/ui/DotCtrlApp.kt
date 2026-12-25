@@ -451,13 +451,7 @@ fun DotCtrlApp(
                         onManage = { page = 1; scriptsPage = true; aboutPage = false; aboutInfoPage = null; editingId = null; editingDraftJson = null },
                     )
                     if (visiblePage == 1 && !scriptsPage && !aboutPage) {
-                        Text(
-                            context.getString(R.string.ui_for_learning_research_and_testing_follow_applicable_laws_and_platform_rules),
-                            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
+                        FooterNote(context.getString(R.string.ui_for_learning_research_and_testing_follow_applicable_laws_and_platform_rules))
                     }
                     if (visiblePage == 1 && !scriptsPage && aboutPage && aboutInfoPage == null) AboutFooter()
                     AppBottomBar(page = page, onPageChange = { destination ->
@@ -764,8 +758,8 @@ private fun SettingsPage(updates: UpdateViewModel, scriptPage: Boolean, onScript
                     )
                 }
                 SettingsGroup(context.getString(R.string.ui_general)) {
-                    SettingsRow(context.getString(R.string.ui_storage), context.getString(R.string.ui_on_this_device), Icons.Outlined.Storage) { storageDialog = true }
-                    SettingsRow(context.getString(R.string.ui_display), context.getString(R.string.ui_display_summary), Icons.Outlined.Palette) { appearanceDialog = true }
+                    SettingsRow(context.getString(R.string.ui_storage), "", Icons.Outlined.Storage) { storageDialog = true }
+                    SettingsRow(context.getString(R.string.ui_display), "", Icons.Outlined.Palette) { appearanceDialog = true }
                 }
                 SettingsGroup(context.getString(R.string.ui_about)) {
                     UpdateSettingsRow(updates)

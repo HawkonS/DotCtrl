@@ -105,6 +105,21 @@ class ScriptNavigationTest {
         }
     }
 
+    @Test fun settingsRowsHideSecondaryTextAndUseCompactFooterStyle() {
+        launch()
+        try {
+            compose.onNodeWithText("设置").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("存储").assertIsDisplayed()
+            compose.onNodeWithText("显示").assertIsDisplayed()
+            compose.onNodeWithText("本机保存").assertDoesNotExist()
+            compose.onNodeWithText("外观语言").assertDoesNotExist()
+            compose.onNodeWithText("仅供学习、研究与测试 · 请遵守法律法规及平台规则").assertIsDisplayed()
+        } finally {
+            cleanup()
+        }
+    }
+
     @Test fun importingConfigurationRequiresOverwriteConfirmation() {
         launch()
         try {

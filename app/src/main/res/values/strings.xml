@@ -52,7 +52,6 @@
     <string name="ui_storage">存储</string>
     <string name="ui_on_this_device">本机保存</string>
     <string name="ui_display">显示</string>
-    <string name="ui_display_summary">外观语言</string>
     <string name="ui_about">关于</string>
     <string name="ui_version">版本信息</string>
     <string name="ui_about_us">关于我们</string>

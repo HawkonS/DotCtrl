@@ -52,7 +52,6 @@
     <string name="ui_storage">Storage</string>
     <string name="ui_on_this_device">On this device</string>
     <string name="ui_display">Display</string>
-    <string name="ui_display_summary">Appearance &amp; language</string>
     <string name="ui_about">About</string>
     <string name="ui_version">Version</string>
     <string name="ui_about_us">About us</string>

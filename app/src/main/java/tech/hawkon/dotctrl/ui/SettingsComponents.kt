@@ -11,8 +11,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
@@ -54,5 +56,21 @@ internal fun SettingsRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f))
             else Spacer(Modifier.width(18.dp))
         }
+    }
+}
+
+@Composable
+internal fun FooterNote(text: String) {
+    val style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 18.sp)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text,
+            style = style,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .78f),
+            textAlign = TextAlign.Center,
+        )
     }
 }

@@ -152,18 +152,7 @@ private fun RowScope.AboutActionButton(label: String, onClick: () -> Unit) {
 @Composable
 internal fun AboutFooter() {
     val context = LocalContext.current
-    val style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 18.sp)
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            context.getString(R.string.ui_about_copyright),
-            style = style,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .78f),
-            textAlign = TextAlign.Center,
-        )
-    }
+    FooterNote(context.getString(R.string.ui_about_copyright))
 }
 
 private data class DocumentSection(val title: Int, val paragraphs: List<Int>)
