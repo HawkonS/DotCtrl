@@ -4,6 +4,7 @@ import tech.hawkon.dotctrl.R
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -1171,8 +1172,8 @@ private fun ScriptEditor(script: ClickScript, onChange: (ClickScript) -> Unit,
         OutlinedTextField(value = script.name, onValueChange = { onChange(script.copy(name = it)) },
             label = { Text(context.getString(R.string.ui_script_name)) }, singleLine = true, enabled = enabled, modifier = Modifier.fillMaxWidth(),
             isError = script.name.isBlank() || script.name.length > 60)
-        NumberField(context.getString(R.string.ui_loop_count_0_continuous), script.loopCount.toLong(), 0L..100_000L, enabled) { onChange(script.copy(loopCount = it.toInt())) }
-        NumberField(context.getString(R.string.ui_safety_timeout_minutes), script.timeoutMinutes.toLong(), 1L..1_440L, enabled) { onChange(script.copy(timeoutMinutes = it.toInt())) }
+        NumberField(context, context.getString(R.string.ui_loop_count_0_continuous), script.loopCount.toLong(), 0L..100_000L, enabled) { onChange(script.copy(loopCount = it.toInt())) }
+        NumberField(context, context.getString(R.string.ui_safety_timeout_minutes), script.timeoutMinutes.toLong(), 1L..1_440L, enabled) { onChange(script.copy(timeoutMinutes = it.toInt())) }
         Text(context.getString(R.string.ui_orientation_100_steps, if (script.orientation == 1) context.getString(R.string.ui_portrait) else context.getString(R.string.ui_landscape), script.steps.size),
             style = MaterialTheme.typography.bodySmall)
         FilledTonalButton(
@@ -1225,7 +1226,7 @@ private fun ScriptEditor(script: ClickScript, onChange: (ClickScript) -> Unit,
                     }
                 }
                 fun update(updated: ScriptStep) { onChange(script.copy(steps = script.steps.map { if (it.id == step.id) updated else it })) }
-                GestureChoices(step.gestureType, GestureType.entries, enabled) {
+                GestureChoices(context, step.gestureType, GestureType.entries, enabled) {
                     update(step.copy(gestureType = it, durationMs = if (it == GestureType.TAP) 80 else 600))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1236,8 +1237,8 @@ private fun ScriptEditor(script: ClickScript, onChange: (ClickScript) -> Unit,
                     CoordinateField(context.getString(R.string.ui_end_x), step.endX, enabled, Modifier.weight(1f)) { update(step.copy(endX = it)) }
                     CoordinateField(context.getString(R.string.ui_end_y), step.endY, enabled, Modifier.weight(1f)) { update(step.copy(endY = it)) }
                 }
-                NumberField(context.getString(R.string.ui_gesture_duration_ms), step.durationMs, (if (step.gestureType == GestureType.LONG_PRESS) 500L else 40L)..10_000L, enabled) { update(step.copy(durationMs = it)) }
-                NumberField(context.getString(R.string.ui_delay_after_action_ms), step.delayMs, 0L..60_000L, enabled) { update(step.copy(delayMs = it)) }
+                NumberField(context, context.getString(R.string.ui_gesture_duration_ms), step.durationMs, (if (step.gestureType == GestureType.LONG_PRESS) 500L else 40L)..10_000L, enabled) { update(step.copy(durationMs = it)) }
+                NumberField(context, context.getString(R.string.ui_delay_after_action_ms), step.delayMs, 0L..60_000L, enabled) { update(step.copy(delayMs = it)) }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1248,8 +1249,7 @@ private fun ScriptEditor(script: ClickScript, onChange: (ClickScript) -> Unit,
 }
 
 @Composable
-internal fun GestureChoices(selected: GestureType, values: List<GestureType>, enabled: Boolean, onChange: (GestureType) -> Unit) {
-    val context = LocalContext.current
+internal fun GestureChoices(context: Context, selected: GestureType, values: List<GestureType>, enabled: Boolean, onChange: (GestureType) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         values.forEach { type ->
             FilterChip(selected = selected == type, onClick = { onChange(type) }, enabled = enabled, label = { Text(type.label(context)) })
@@ -1258,8 +1258,7 @@ internal fun GestureChoices(selected: GestureType, values: List<GestureType>, en
 }
 
 @Composable
-internal fun NumberField(label: String, value: Long, range: LongRange, enabled: Boolean = true, onChange: (Long) -> Unit) {
-    val context = LocalContext.current
+internal fun NumberField(context: Context, label: String, value: Long, range: LongRange, enabled: Boolean = true, onChange: (Long) -> Unit) {
     var text by remember { mutableStateOf(value.toString()) }
     LaunchedEffect(value) { if ((text.toLongOrNull() ?: -1) != value) text = value.toString() }
     OutlinedTextField(value = text, onValueChange = {

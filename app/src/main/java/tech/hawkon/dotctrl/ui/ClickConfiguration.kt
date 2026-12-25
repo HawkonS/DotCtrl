@@ -206,13 +206,13 @@ internal fun SingleEditor(value: ClickSettings, library: PresetLibrary, onChange
                 title = { Text(context.getString(R.string.ui_custom_click_position)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SelectedPositionPreview(point)
+                        SelectedPositionPreview(context, point)
                         Text(context.getString(R.string.ui_use_this_position_for_the_current_configuration_or_save_it_as_a_preset),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                     }
                 },
                 confirmButton = {
-                    CompactChoiceActions(
+                    CompactChoiceActions(context,
                         onBack = { dialog = "position" },
                         onApply = {
                             if (onChange(value.copy(x = point.x, y = point.y,
@@ -523,7 +523,7 @@ private fun PositionEditorDialog(initial: PositionPreset, onDismiss: () -> Unit,
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(value = name, onValueChange = { name = it; error = null }, label = { Text(context.getString(R.string.ui_position_name)) },
                 placeholder = { Text(context.getString(R.string.ui_e_g_confirm_button)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            SelectedPositionPreview(ScreenPoint(initial.x, initial.y, initial.orientation))
+            SelectedPositionPreview(context, ScreenPoint(initial.x, initial.y, initial.orientation))
             if (onPick != null) FilledTonalButton(onClick = { onPick(initial.copy(name = name)) }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Outlined.TouchApp, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -538,8 +538,7 @@ private fun PositionEditorDialog(initial: PositionPreset, onDismiss: () -> Unit,
 }
 
 @Composable
-private fun SelectedPositionPreview(position: ScreenPoint, name: String? = null) {
-    val context = LocalContext.current
+private fun SelectedPositionPreview(context: Context, position: ScreenPoint, name: String? = null) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         PositionThumbnail(position)
@@ -600,23 +599,23 @@ private fun ModeEditorDialog(initial: ClickMode, initialName: String? = null, ti
     }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title ?: context.getString(R.string.ui_click_mode)) }, text = {
         Column(Modifier.heightIn(max = 400.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            GestureChoices(draft.gestureType, listOf(GestureType.TAP, GestureType.LONG_PRESS), true) {
+            GestureChoices(context, draft.gestureType, listOf(GestureType.TAP, GestureType.LONG_PRESS), true) {
                 draft = draft.copy(gestureType = it, gestureDurationMs = if (it == GestureType.LONG_PRESS) 600 else 80)
             }
-            NumberField(context.getString(R.string.ui_click_interval_ms), draft.intervalMs, 5L..60_000L) { draft = draft.copy(intervalMs = it) }
+            NumberField(context, context.getString(R.string.ui_click_interval_ms), draft.intervalMs, 5L..60_000L) { draft = draft.copy(intervalMs = it) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(context.getString(R.string.ui_continuous_clicks), Modifier.weight(1f)); Switch(checked = draft.continuous, onCheckedChange = { draft = draft.copy(continuous = it) })
             }
-            if (!draft.continuous) NumberField(context.getString(R.string.ui_click_count), draft.repeatCount.toLong(), 1L..100_000L) { draft = draft.copy(repeatCount = it.toInt()) }
-            if (draft.gestureType == GestureType.LONG_PRESS || advanced) NumberField(context.getString(R.string.ui_hold_duration_ms), draft.gestureDurationMs,
+            if (!draft.continuous) NumberField(context, context.getString(R.string.ui_click_count), draft.repeatCount.toLong(), 1L..100_000L) { draft = draft.copy(repeatCount = it.toInt()) }
+            if (draft.gestureType == GestureType.LONG_PRESS || advanced) NumberField(context, context.getString(R.string.ui_hold_duration_ms), draft.gestureDurationMs,
                 (if (draft.gestureType == GestureType.LONG_PRESS) 500L else 40L)..10_000L) { draft = draft.copy(gestureDurationMs = it) }
             TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) context.getString(R.string.ui_hide_advanced_settings) else context.getString(R.string.ui_more_settings_stop_after_min, draft.timeoutMinutes)) }
-            if (advanced) NumberField(context.getString(R.string.ui_auto_stop_minutes), draft.timeoutMinutes.toLong(), 1L..1_440L) { draft = draft.copy(timeoutMinutes = it.toInt()) }
+            if (advanced) NumberField(context, context.getString(R.string.ui_auto_stop_minutes), draft.timeoutMinutes.toLong(), 1L..1_440L) { draft = draft.copy(timeoutMinutes = it.toInt()) }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     }, confirmButton = {
         if (allowSaveAsPreset && initialName == null) {
-            CompactChoiceActions(
+            CompactChoiceActions(context,
                 onBack = onDismiss,
                 onApply = ::validateAndApply,
                 onSave = ::validateAndSave,
@@ -638,8 +637,7 @@ private fun ModeEditorDialog(initial: ClickMode, initialName: String? = null, ti
 
 /** The three choices intentionally stay on one line in both position and mode dialogs. */
 @Composable
-private fun CompactChoiceActions(onBack: () -> Unit, onApply: () -> Unit, onSave: () -> Unit) {
-    val context = LocalContext.current
+private fun CompactChoiceActions(context: Context, onBack: () -> Unit, onApply: () -> Unit, onSave: () -> Unit) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
