@@ -16,6 +16,14 @@ class ClickSettingsStore(context: Context) {
     }
 }
 
+class AgreementStore(context: Context) {
+    private val preferences = context.getSharedPreferences("app_agreement", Context.MODE_PRIVATE)
+    fun read(): Boolean = preferences.getBoolean("accepted", false)
+    fun write(accepted: Boolean) {
+        preferences.edit().putBoolean("accepted", accepted).apply()
+    }
+}
+
 class ScriptRepository(context: Context) {
     private val file = AtomicFile(File(context.filesDir, "scripts.json"))
     fun load(): List<ClickScript> {
