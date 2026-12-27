@@ -2,6 +2,7 @@ name: CodeQL
 
 on:
   push:
+    branches: ['**']
   pull_request:
   schedule:
     - cron: '23 6 * * 1'
@@ -21,6 +22,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: '12266719'
@@ -33,5 +35,16 @@ jobs:
           languages: java-kotlin
           build-mode: manual
       - name: Build Android app
-        run: ./gradlew --no-daemon --no-configuration-cache :app:assembleDebug
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --no-configuration-cache :app:assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Gradle failed (attempt $attempt); retrying after backoff."
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
       - uses: github/codeql-action/analyze@v4

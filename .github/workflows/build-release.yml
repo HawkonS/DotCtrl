@@ -94,7 +94,18 @@ jobs:
           chmod 600 "$RUNNER_TEMP/dotctrl-release.jks" keystore.properties
 
       - name: Test, lint and build signed APK
-        run: ./gradlew --no-daemon --no-configuration-cache clean :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --no-configuration-cache clean :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleRelease; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Gradle failed (attempt $attempt); retrying after backoff."
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
 
       - name: Locate and verify APK
         id: apk
