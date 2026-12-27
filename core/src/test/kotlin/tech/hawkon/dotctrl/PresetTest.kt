@@ -39,6 +39,20 @@ class PresetTest {
         assertEquals(2, updated.orientation)
     }
 
+    @Test fun freshInstallStartsWithTheLikePreset() {
+        val library = starterPresets
+        val settings = starterClickSettings
+        library.validate()
+        settings.validate()
+        assertEquals("DOU点赞", library.positionName(settings))
+        assertEquals("DOU点赞", library.modeName(settings))
+        assertEquals(16L, settings.intervalMs)
+        assertEquals(3_200, settings.repeatCount)
+        assertFalse(settings.continuous)
+        assertTrue(settings.positionSet)
+        assertTrue(settings.x in 0f..0.5f && settings.y in 0f..0.5f)
+    }
+
     @Test fun renamedPresetsAndCustomModeSurviveSerialization() {
         val position = PositionPreset(name = "领取按钮", x = .2f, y = .8f, orientation = 1)
         val mode = ModePreset(name = "点十次", mode = ClickMode(intervalMs = 300, repeatCount = 10))

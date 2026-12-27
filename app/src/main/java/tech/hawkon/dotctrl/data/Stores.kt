@@ -6,10 +6,12 @@ import java.io.File
 
 class ClickSettingsStore(context: Context) {
     private val preferences = context.getSharedPreferences("click_settings", Context.MODE_PRIVATE)
-    fun read(): ClickSettings = runCatching {
-        AppJson.format.decodeFromString<ClickSettings>(preferences.getString("settings", null) ?: "{}")
-            .also { it.validate() }
-    }.getOrDefault(ClickSettings())
+    fun read(): ClickSettings {
+        val stored = preferences.getString("settings", null) ?: return starterClickSettings
+        return runCatching {
+            AppJson.format.decodeFromString<ClickSettings>(stored).also { it.validate() }
+        }.getOrDefault(ClickSettings())
+    }
     fun write(settings: ClickSettings) {
         settings.validate()
         preferences.edit().putString("settings", AppJson.format.encodeToString(settings)).apply()
@@ -50,9 +52,10 @@ class ScriptRepository(context: Context) {
 
 class PresetStore(context: Context) {
     private val preferences = context.getSharedPreferences("click_presets", Context.MODE_PRIVATE)
-    fun read(): PresetLibrary = AppJson.format.decodeFromString<PresetLibrary>(
-        preferences.getString("library", null) ?: "{}",
-    ).also { it.validate() }
+    fun read(): PresetLibrary {
+        val stored = preferences.getString("library", null) ?: return starterPresets
+        return AppJson.format.decodeFromString<PresetLibrary>(stored).also { it.validate() }
+    }
 
     fun write(library: PresetLibrary) {
         library.validate()

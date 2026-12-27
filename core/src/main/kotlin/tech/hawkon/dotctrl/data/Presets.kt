@@ -56,6 +56,32 @@ val builtInModes = listOf(
     ModePreset("builtin-hold", "长按", ClickMode(intervalMs = 1_000, gestureType = GestureType.LONG_PRESS, gestureDurationMs = 600)),
 )
 
+/**
+ * First-run shortcut for Douyin live-room likes. The position is normalized against the
+ * usable screen area so it keeps the upper-left target on different portrait phones.
+ */
+val starterLikePosition = PositionPreset(
+    id = "starter-like-position",
+    name = "DOU点赞",
+    x = 0.225f,
+    y = 0.302f,
+    orientation = 1,
+)
+
+val starterLikeMode = ModePreset(
+    id = "starter-like-mode",
+    name = "DOU点赞",
+    mode = ClickMode(intervalMs = 16, repeatCount = 3_200),
+)
+
+val starterPresets = PresetLibrary(
+    positions = listOf(starterLikePosition),
+    modes = listOf(starterLikeMode),
+)
+
+val starterClickSettings: ClickSettings =
+    starterLikeMode.mode.applyTo(starterLikePosition.applyTo(ClickSettings()))
+
 fun builtInSwipeScript(orientation: Int): ClickScript = ClickScript(
     id = "builtin-swipe-down",
     name = "下滑",
